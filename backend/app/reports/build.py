@@ -134,6 +134,18 @@ def performance_overview(metrics: list[dict]) -> dict[str, Any]:
     return {"lab": lab, "field": field, "tested_urls": sorted({r["url"] for r in lab})}
 
 
+def keyword_table(metrics: list[dict]) -> dict[str, Any] | None:
+    """Keyword recommendations with a source next to every number (measured vs AI estimate)."""
+    for m in metrics:
+        if m["module"] == "keywords" and m["key"] == "keyword_table" and isinstance(m["value"], dict):
+            rows = m["value"].get("rows") or []
+            rows = sorted(rows, key=lambda r: (r.get("data") != "Measured", -(r.get("monthly_searches") or 0),
+                                               -(r.get("gsc_impressions") or 0), r.get("url") or ""))
+            return {"rows": rows, "notes": m["value"].get("notes") or [], "gsc_property": m["value"].get("gsc_property"),
+                    "measured": sum(1 for r in rows if r.get("data") == "Measured")}
+    return None
+
+
 def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
     audit = db.get(Audit, audit_id)
     if audit is None:
@@ -184,6 +196,7 @@ def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
                                        "js_site", "crawl")},
         "metrics": [{"module": m.module, "key": m.key, "value": m.value, "source": m.source} for m in metrics],
         "performance": performance_overview([{"module": m.module, "key": m.key, "value": m.value} for m in metrics]),
+        "keywords": keyword_table([{"module": m.module, "key": m.key, "value": m.value} for m in metrics]),
         "pages": [dict(r._mapping) for r in pages],
     }
 

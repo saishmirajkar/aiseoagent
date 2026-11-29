@@ -12,6 +12,8 @@ import asyncio
 import re
 from collections import defaultdict
 
+import httpx
+
 from app.crawler.fetcher import Fetcher
 from app.crawler.parser import parse_page
 from app.crawler.rate_limit import HostRateLimiter
@@ -254,8 +256,9 @@ class KeywordResearch(CheckModule):
         # search volume (first available source in the chain)
         vol_kws = [k for k, _ in seeds[:25]]
         vols, notes = await ke.volume_chain(vol_kws, country, lang,
-                                            [ke.GoogleAdsVolume(), ke.SearchConsoleVolume()]
+                                            [ke.DataForSEOVolume(), ke.GoogleAdsVolume()]
                                             + ([ke.TrendsRelative(d.keyword_cache_days)] if d.trends_enabled else []))
+        measured = await self._measured_data(ctx, kmap, [k for k, _ in seeds], country, lang)
         if vols:
             src = next(iter(vols.values())).source
             items = [FindingItem(None, {"keyword": k, **({"monthly_searches": v.value} if v.value is not None else {}),
@@ -283,13 +286,26 @@ class KeywordResearch(CheckModule):
                     d_err = str(e)
                     break
         ctx.shared["keyword_difficulty"] = {x.keyword: x for x in diffs}
-        if diffs:
+        for r in measured.get("rows", []):  # our search-results estimate fills in when DataForSEO has no difficulty
+            est = ctx.shared["keyword_difficulty"].get(r["keyword"])
+            if "difficulty" not in r and est is not None and est.score is not None:
+                r["difficulty"], r["difficulty_source"] = est.score, "Estimate (top 10 search results)"
+        if measured.get("difficulty"):
+            md = measured["difficulty"]
+            items = [FindingItem(None, {"keyword": k, "difficulty_0_100": md[k.lower()], "source": "DataForSEO"})
+                     for k, _ in seeds if md.get(k.lower()) is not None]
+            items.sort(key=lambda i: i.evidence["difficulty_0_100"])
+            out.append(CheckResult(spec=self.spec("kw.difficulty"), status=Status.PASS,
+                                   summary=f"Keyword difficulty for {len(items)} keyword(s) from DataForSEO", items=items,
+                                   total=len(items), sources=["DataForSEO keyword difficulty"]))
+        elif diffs:
             items = [FindingItem(None, {"keyword": x.keyword, "difficulty_0_100": x.score, "components": x.components,
                                         "top_domains": [t["domain"] for t in x.top_domains[:5]]})
                      for x in sorted(diffs, key=lambda x: (x.score is None, x.score or 0))]
             note = f" (stopped early: {d_err})" if d_err else ""
             out.append(CheckResult(spec=self.spec("kw.difficulty"), status=Status.PASS,
-                                   summary=f"Difficulty estimated for {len(diffs)} keyword(s){note}", items=items,
+                                   summary=f"Difficulty estimated for {len(diffs)} keyword(s) from the top 10 search "
+                                           f"results (our estimate, not a third-party score){note}", items=items,
                                    total=len(diffs), sources=[diffs[0].source]))
         else:
             out.append(self.not_checked("kw.difficulty", d_err or "No keywords measured"))
@@ -334,6 +350,7 @@ class KeywordResearch(CheckModule):
                                         + " " + " ".join([kmap.get(p.url, {}).get("primary_keyword", "")]
                                                          + kmap.get(p.url, {}).get("secondary_keywords", [])))
                        for p in pages}
+            idea_vol = await self._idea_volumes(ctx, [i for i, _ in new[:40]], country, lang)
             items = []
             for idea, src in new[:40]:
                 specific = kw_tokens(idea) - seed_words  # what makes the idea different from the seed keyword
@@ -343,10 +360,15 @@ class KeywordResearch(CheckModule):
                     if sc > score:
                         best, score = url, sc
                 matched = best is not None and score >= (1 if kmap else 2)  # page keywords are precise; titles are not
+                v = idea_vol.get(idea.lower())
                 items.append(FindingItem(best if matched else None,
                                          {"keyword_idea": idea, "source": src,
+                                          **({"monthly_searches": v, "volume_source": "DataForSEO (Google Ads data)"}
+                                             if v is not None else {"search_volume": "not measured (idea only)"}),
                                           "suggestion": "add a section/FAQ to this page" if matched
                                           else "new page, or add to the closest existing page"}))
+            if idea_vol:
+                items.sort(key=lambda i: -(i.evidence.get("monthly_searches") or 0))
             status = Status.WARNING if items else Status.PASS
             out.append(CheckResult(spec=self.spec("kw.opportunities"), status=status,
                                    summary=f"{len(new)} relevant search idea(s) not targeted by any page "
@@ -356,6 +378,61 @@ class KeywordResearch(CheckModule):
                                            + (f"; Autocomplete stopped: {ac_err}" if ac_err else ""),
                                    items=items, affected=len(new), total=len(ideas),
                                    sources=sorted(set(ideas.values())) + ([screened] if screened else [])))
+        return out
+
+    async def _idea_volumes(self, ctx: AuditContext, ideas: list[str], country, lang) -> dict[str, int]:
+        if not ideas or not ctx.integrations.get("dataforseo"):
+            return {}
+        from app.datalayer.keyword_data import DataForSEO, DataUnavailable
+        try:
+            got = await DataForSEO().search_volume(ideas, country, lang)
+        except (DataUnavailable, httpx.HTTPError, ValueError, KeyError):
+            return {}
+        return {k: v["monthly_searches"] for k, v in got.items() if v.get("monthly_searches") is not None}
+
+    async def _measured_data(self, ctx: AuditContext, kmap: dict, keywords: list[str], country, lang) -> dict:
+        """DataForSEO difficulty/intent and Search Console data for the keyword table (each optional)."""
+        from app.datalayer.keyword_data import DataForSEO, DataUnavailable, SearchConsole, keyword_row, location_name
+        out: dict = {"notes": []}
+        vols: dict[str, dict] = {}
+        if ctx.integrations.get("dataforseo") and keywords:
+            try:
+                dfs = DataForSEO()
+                vols = {k: {**v, "source": DataForSEO.source} for k, v in
+                        (await dfs.search_volume(keywords, country, lang)).items()}
+                out["difficulty"] = await dfs.difficulty(keywords, country, lang)
+                out["intent"] = await dfs.intent(keywords, lang)
+                loc, assumed = location_name(country)
+                if assumed:
+                    out["notes"].append(f"No country given: DataForSEO figures are for {loc}")
+            except (DataUnavailable, httpx.HTTPError, ValueError, KeyError) as e:
+                out["notes"].append(f"DataForSEO: {e}")
+        else:
+            out["notes"].append("DataForSEO not configured: no search volume, difficulty or intent data")
+        gsc = None
+        if ctx.integrations.get("search_console"):
+            try:
+                gsc = await SearchConsole().fetch(ctx.site.facts.host)
+            except (DataUnavailable, httpx.HTTPError, ValueError, KeyError) as e:
+                out["notes"].append(f"Search Console: {e}")
+        else:
+            out["notes"].append("Search Console not connected: no clicks, impressions or rankings")
+        out["gsc"] = gsc
+        rows = []
+        for url, row in sorted(kmap.items()):
+            kw = (row.get("primary_keyword") or "").lower()
+            if not kw:
+                continue
+            rows.append(keyword_row(url, row, vols.get(kw), (out.get("difficulty") or {}).get(kw),
+                                    "DataForSEO" if out.get("difficulty") else None,
+                                    (out.get("intent") or {}).get(kw), gsc))
+        sources = sorted({x for r in rows for x in (r.get("volume_source"), r.get("difficulty_source")) if x}
+                         | ({gsc.source} if gsc else set()))
+        ctx.shared.setdefault("metrics", []).append(
+            ("keywords", "keyword_table", {"rows": rows, "notes": out["notes"],
+                                           "gsc_property": gsc.property if gsc else None},
+             ", ".join(sources) or "AI keyword map (estimates)"))
+        out["rows"] = rows
         return out
 
     async def _screen(self, ctx: AuditContext, ideas: list[tuple[str, str]]) -> tuple[list[tuple[str, str]], str | None]:

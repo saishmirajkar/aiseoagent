@@ -42,6 +42,9 @@ class EnvSettings(BaseSettings):
     google_ads_refresh_token: str | None = None
     google_ads_customer_id: str | None = None
     gsc_service_account_json: str | None = None
+    gsc_property: str | None = None  # e.g. "sc-domain:example.com"; found automatically when unset
+    dataforseo_login: str | None = None  # keyword volume, difficulty and intent
+    dataforseo_password: str | None = None
     gbp_service_account_json: str | None = None
     gcp_service_account_json: str | None = None  # Vertex AI (Gemini)
     gcp_project: str | None = None
@@ -84,6 +87,7 @@ class EnvSettings(BaseSettings):
             "pagespeed": bool(self.pagespeed_api_key),
             "google_ads_keyword_planner": ads,
             "search_console": bool(self.gsc_service_account_json),
+            "dataforseo": bool(self.dataforseo_login and self.dataforseo_password),
             "google_business_profile": bool(self.gbp_service_account_json),
             "vertex_ai_gemini": bool(self.gcp_service_account_json and self.gcp_project),
             "admin_password": bool(self.admin_password),

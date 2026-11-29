@@ -123,6 +123,20 @@ class VolumeProvider(ABC):
     async def volumes(self, keywords: list[str], country: str | None, lang: str | None) -> dict[str, Volume]: ...
 
 
+class DataForSEOVolume(VolumeProvider):
+    """Google Ads search volume through DataForSEO (needs DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD)."""
+    name = "DataForSEO (Google Ads data)"
+
+    async def volumes(self, keywords, country, lang):
+        from app.datalayer.keyword_data import DataForSEO, DataUnavailable
+        try:
+            got = await DataForSEO().search_volume(keywords, country, lang)
+        except DataUnavailable as e:
+            raise SourceUnavailable(str(e)) from e
+        return {k: Volume(k, value=got[k.lower()]["monthly_searches"], source=self.name)
+                for k in keywords if k.lower() in got and got[k.lower()]["monthly_searches"] is not None}
+
+
 class GoogleAdsVolume(VolumeProvider):
     """Keyword Planner historical metrics. Requires Ads API credentials with Basic access."""
     name = "Google Ads API"
@@ -136,13 +150,11 @@ class GoogleAdsVolume(VolumeProvider):
 
 
 class SearchConsoleVolume(VolumeProvider):
+    """Search Console has impressions (demand you already reach), not search volume; it's reported separately."""
     name = "Search Console"
 
     async def volumes(self, keywords, country, lang):
-        from app.config import env
-        if not env().integration_status().get("search_console"):
-            raise SourceUnavailable("Search Console access not configured")
-        raise SourceUnavailable("Search Console client is not implemented in this build")
+        raise SourceUnavailable("Search Console reports impressions, not search volume (shown in the keyword table)")
 
 
 class TrendsRelative(VolumeProvider):

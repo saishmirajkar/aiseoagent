@@ -338,7 +338,8 @@ Notes:
 | `PAGESPEED_API_KEY` | Performance (Phase 2) | Google Cloud Console → enable *PageSpeed Insights API* → Credentials → API key (restrict it to that API). |
 | `IMPORT_API_TOKEN` | Colab inlinks import | Any long random string; paste the same value into the notebook. |
 | `GCP_SERVICE_ACCOUNT_JSON`, `GCP_PROJECT`, `GCP_LOCATION` | Gemini via Vertex AI, optional (second engine in the AI-visibility test; model and prices in Settings → AI; $10/month cap) | Google Cloud Console → enable *Vertex AI API* → IAM → service account with role *Vertex AI User* → Keys → JSON. Paste the whole JSON as the secret. |
-| `GSC_SERVICE_ACCOUNT_JSON` | Search Console, optional | Service account JSON key; add the service-account e-mail as a user of the Search Console property. |
+| `GSC_SERVICE_ACCOUNT_JSON`, `GSC_PROPERTY` | Search Console clicks, impressions and positions in the keyword table, optional | Google Cloud Console → enable *Google Search Console API* → IAM → service account → Keys → JSON; paste the whole JSON. In Search Console → Settings → Users and permissions, add the service-account e-mail (Restricted is enough). The property is found automatically; set `GSC_PROPERTY` (e.g. `sc-domain:example.com`) only if it isn't. |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Search volume, keyword difficulty and search intent, optional | app.dataforseo.com → API Access (the API login and password, not your account password). Pay-as-you-go; a full audit uses a few cents. |
 | `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID` | Keyword Planner volumes, optional | Google Ads manager account → API Center → developer token (*Basic access* is required for real data) + an OAuth client and refresh token. |
 | `GBP_SERVICE_ACCOUNT_JSON` | Google Business Profile, optional | Request Business Profile API access from Google, then use an account that manages the profile. |
 

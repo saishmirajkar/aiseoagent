@@ -620,10 +620,17 @@ CONFIDENCE: dict[str, tuple[str, str]] = {
 _MEASURED = ("High", "Measured directly on your website.")
 
 
-def confidence(check_id: str, status: str, sample: dict | None = None) -> dict[str, str] | None:
+def confidence(check_id: str, status: str, sample: dict | None = None,
+               sources: list[str] | None = None) -> dict[str, str] | None:
     if status in ("NOT_CHECKED", "N/A"):
         return None
     level, basis = CONFIDENCE.get(check_id, _MEASURED)
+    src = " ".join(sources or [])
+    if check_id in ("kw.search_volume", "kw.difficulty") and "DataForSEO" in src:
+        level, basis = "High", ("Google Ads search volume, via DataForSEO." if check_id == "kw.search_volume"
+                                else "DataForSEO keyword difficulty score.")
+    elif check_id == "kw.search_volume" and ("Google Ads" in src) and "Trends" not in src:
+        level, basis = "High", "Google Ads Keyword Planner search volume."
     if sample and sample.get("analysed", 0) < sample.get("eligible", 0):
         a, e, unit = sample["analysed"], sample["eligible"], sample.get("unit", "pages")
         small = a < 10 or a / e < 0.5
@@ -712,7 +719,7 @@ def plain_fields(d: dict[str, Any], population: str | None = None) -> dict[str, 
         "plain_why": spec.get("why") or d.get("why") or "",
         "plain_do": spec.get("do") or d.get("fix") or "",
         "plain_who": spec.get("who") or agent["who"],
-        "confidence": confidence(d["check_id"], d["status"], d.get("sample")),
+        "confidence": confidence(d["check_id"], d["status"], d.get("sample"), d.get("sources")),
     }
 
 

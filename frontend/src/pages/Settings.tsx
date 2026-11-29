@@ -17,6 +17,7 @@ const KEY_LABELS: Record<string, string> = {
   pagespeed: "PageSpeed Insights",
   google_ads_keyword_planner: "Google Ads Keyword Planner",
   search_console: "Search Console",
+  dataforseo: "DataForSEO (volume, difficulty, intent)",
   google_business_profile: "Google Business Profile",
   vertex_ai_gemini: "Vertex AI (Gemini)",
   admin_password: "ADMIN_PASSWORD",
