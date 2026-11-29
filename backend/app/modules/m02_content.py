@@ -307,4 +307,5 @@ class ContentOptimization(CheckModule):
                                        f"or questions{note}",
                                pass_summary=f"All {len(results)} analysed pages cover their search intent")
         r.sources = [f"AI analysis ({ctx.settings.llm.reasoning_model})"] + (["Competitor pages (crawled)"] if ctx.shared.get("competitor_summaries") else [])
-        return r
+        eligible = len([p for p in ctx.site.content_pages() if not is_utility(p.url)])
+        return self.with_sample(r, len(results), eligible, how="the most important pages, read by AI")

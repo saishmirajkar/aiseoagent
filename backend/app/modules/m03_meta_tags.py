@@ -9,6 +9,7 @@ from app.modules.base import (
 )
 from app.llm.client import BOOL, LLMError, STR, arr, obj
 from app.crawler.urls import is_first_page_param, is_pagination
+from app.modules.common import is_utility
 from app.llm.summaries import chunks, select_pages, site_context
 from app.modules.m01_keywords import kw_tokens
 from app.modules.pixel_width import title_px
@@ -234,7 +235,8 @@ class MetaTags(CheckModule):
         r = self.by_population("meta.intent_alignment", mis, len(got), fail=False,
                                summary=f"Titles/descriptions that don't match search intent{note}")
         r.sources = [f"AI analysis ({ctx.settings.llm.reasoning_model})"]
-        return r
+        eligible = len([p for p in ctx.site.content_pages() if not is_utility(p.url)])
+        return self.with_sample(r, len(got), eligible, how="the most important pages, read by AI")
 
     def _duplicates(self, check_id: str, pages, getter, *, fail: bool, label: str) -> CheckResult:
         groups: dict[str, list[str]] = defaultdict(list)

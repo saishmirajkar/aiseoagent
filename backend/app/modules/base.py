@@ -111,6 +111,7 @@ class CheckResult:
     generated_fix: Any | None = None  # site-level generated fix
     sources: list[str] = field(default_factory=lambda: ["Crawl"])
     impact: Level | None = None  # override spec (e.g. escalate severity)
+    sample: dict | None = None  # analysed/eligible when only a subset was checked (AI analysis, page caps)
 
 
 @dataclass
@@ -170,6 +171,20 @@ class CheckModule:
 
     def not_applicable(self, check_id: str, reason: str) -> CheckResult:
         return CheckResult(spec=self.spec(check_id), status=Status.NOT_APPLICABLE, reason=reason, sources=[])
+
+    def with_sample(self, r: CheckResult, analysed: int, eligible: int, unit: str = "pages",
+                    how: str = "the most important ones") -> CheckResult:
+        """Record that only a subset was analysed. A small sample never becomes a site-wide failure."""
+        if eligible <= 0:
+            return r
+        r.sample = {"analysed": analysed, "eligible": eligible, "unit": unit, "how": how}
+        if analysed < eligible:
+            note = f"based on {analysed} of {eligible} {unit} analysed ({how})"
+            r.summary = f"{r.summary} — {note}" if r.summary else note[0].upper() + note[1:]
+            small = analysed < 10 or analysed / eligible < 0.5
+            if small and r.status == Status.FAIL:
+                r.status = Status.WARNING  # not enough of the site to conclude it fails
+        return r
 
     def by_population(self, check_id: str, items: list[FindingItem], total: int, *,
                       fail: bool = True, summary: str = "", pass_summary: str = "",

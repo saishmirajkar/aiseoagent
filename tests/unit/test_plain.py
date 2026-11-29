@@ -111,3 +111,22 @@ def test_performance_overview_keeps_lab_and_field_apart():
     scopes = {(r["scope"], r["device"]) for r in o["field"]}
     assert scopes == {("whole site (origin)", "mobile"), ("this page", "desktop")}
     assert o["tested_urls"] == ["https://x.com/", "https://x.com/p"]
+
+
+def test_small_samples_are_disclosed_and_never_site_wide_failures():
+    from app.modules.base import CheckResult, CheckSpec, Level, Status
+    from app.modules.m17_geo import GeoContent as Geo
+    from app.reports.plain import confidence, plain_fields
+    m = Geo()
+    spec = CheckSpec("geo.faq", "FAQ", Level.MED, Level.LOW, "w", "f", population="pages")
+    r = CheckResult(spec=spec, status=Status.FAIL, summary="Key pages without an FAQ section", affected=4, total=5)
+    m.with_sample(r, 5, 120, how="the most important information pages")
+    assert r.status == Status.WARNING and "based on 5 of 120 pages analysed" in r.summary
+    assert r.sample == {"analysed": 5, "eligible": 120, "unit": "pages", "how": "the most important information pages"}
+    c = confidence("geo.faq", "WARNING", r.sample)
+    assert c["level"] == "Low" and "5 of 120" in c["basis"] and "not a verdict on the whole site" in c["basis"]
+    d = {"check_id": "geo.faq", "module": "geo", "status": "WARNING", "affected": 4, "total": 5, "sample": r.sample}
+    assert plain_fields(d, "pages")["plain_found"].startswith("In the 5 most important pages we analysed (of 120), 4 pages")
+    full = CheckResult(spec=spec, status=Status.FAIL, summary="x", affected=2, total=10)
+    m.with_sample(full, 10, 10)
+    assert full.status == Status.FAIL and full.summary == "x"

@@ -172,7 +172,8 @@ class KeywordResearch(CheckModule):
                                summary=f"{len(items)} page(s) without a clear primary keyword{partial}{cap_note}",
                                pass_summary=f"All {len(kmap)} analysed pages have a clear primary keyword{cap_note}")
         r.sources = src
-        out.append(r)
+        eligible = len([p for p in ctx.site.content_pages() if not is_utility(p.url)])
+        out.append(self.with_sample(r, len(kmap), eligible, how="the most important pages, read by AI"))
 
         # cannibalization: same/similar primary keyword with the same intent
         rows = [r for r in kmap.values() if r.get("primary_keyword")]

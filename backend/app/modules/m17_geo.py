@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from app.llm.client import BOOL, LLMError, STR, arr, obj
+from app.modules.common import is_utility
 from app.llm.summaries import cached_analysis, chunks, page_summary, select_pages, site_context
 from app.modules.base import (
     AuditContext, Category, CheckModule, CheckResult, CheckSpec, FindingItem, Integration, Level, Need, Status,
@@ -183,8 +184,10 @@ class GeoContent(CheckModule):
                     if fx:
                         fix["faq_jsonld"] = fx["code"]
                 faq_missing.append(FindingItem(p.url, {"question_headings": questions}, generated_fix=fix))
-        out.append(self.by_population("geo.faq", faq_missing, len(key_pages), fail=False,
-                                      summary="Key pages without an FAQ section"))
+        r = self.by_population("geo.faq", faq_missing, len(key_pages), fail=False,
+                               summary="Key pages without an FAQ section")
+        eligible = [p for p in pages if not is_utility(p.url) and (info_like(p) or (home and p.url == home.url))]
+        out.append(self.with_sample(r, len(key_pages), len(eligible), how="the most important information pages"))
 
         weak = []
         articles = [p for p in pages if info_like(p) and len(bp.main_text.get(p.url, "").split()) >= 300]
@@ -297,4 +300,6 @@ class GeoContent(CheckModule):
         r = self.by_population("geo.answer_first", items, len(got), fail=False,
                                summary=f"Pages that don't answer their main question up front{note}")
         r.sources = [f"AI analysis ({ctx.settings.llm.reasoning_model})"]
-        return r
+        eligible = [p for p in ctx.site.content_pages() if not is_utility(p.url)
+                    and len(bp.main_text.get(p.url, "").split()) >= 80]
+        return self.with_sample(r, len(got), len(eligible), how="the most important pages, read by AI")

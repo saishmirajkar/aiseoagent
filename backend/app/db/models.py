@@ -179,6 +179,7 @@ class Finding(Base):
     generated_fix: Mapped[dict | None] = mapped_column(JSONB)
     sources: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     missing_label: Mapped[str | None] = mapped_column(Text)
+    sample: Mapped[dict | None] = mapped_column(JSONB)  # {"analysed": n, "eligible": m, "unit": "pages"}
 
     __table_args__ = (
         Index("ix_findings_urls", "urls", postgresql_using="gin"),

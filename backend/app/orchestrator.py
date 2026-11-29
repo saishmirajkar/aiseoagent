@@ -85,6 +85,7 @@ def _finding_rows(audit_id: int, module: CheckModule, results: list[CheckResult]
             "affected": r.affected, "total": r.total, "items": items[:MAX_ITEMS],
             "items_truncated": max(0, len(items) - MAX_ITEMS), "urls": urls,
             "generated_fix": r.generated_fix, "sources": r.sources, "missing_label": label,
+            "sample": r.sample,
         })
     return rows
 

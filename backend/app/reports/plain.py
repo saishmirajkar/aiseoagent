@@ -581,6 +581,11 @@ def _found(d: dict[str, Any], spec: dict[str, str], population: str | None) -> s
     if status == "NOT_CHECKED":
         return plain_reason(d.get("reason"))
     n, total = d.get("affected") or 0, d.get("total")
+    sample = d.get("sample") or {}
+    if sample and sample.get("analysed", 0) < sample.get("eligible", 0) and population in NOUNS and n:
+        one, many = NOUNS[population]
+        return (f"In the {sample['analysed']} most important {many} we analysed (of {sample['eligible']}), "
+                f"{n} {one if n == 1 else many} {spec['bad']}.")
     if population in NOUNS and n:
         one, many = NOUNS[population]
         noun = one if n == 1 else many
@@ -615,10 +620,17 @@ CONFIDENCE: dict[str, tuple[str, str]] = {
 _MEASURED = ("High", "Measured directly on your website.")
 
 
-def confidence(check_id: str, status: str) -> dict[str, str] | None:
+def confidence(check_id: str, status: str, sample: dict | None = None) -> dict[str, str] | None:
     if status in ("NOT_CHECKED", "N/A"):
         return None
     level, basis = CONFIDENCE.get(check_id, _MEASURED)
+    if sample and sample.get("analysed", 0) < sample.get("eligible", 0):
+        a, e, unit = sample["analysed"], sample["eligible"], sample.get("unit", "pages")
+        small = a < 10 or a / e < 0.5
+        level = "Low" if small and level != "High" else "Medium" if level == "High" else level
+        basis = (f"{basis} Based on {a} of {e} {unit} ({sample.get('how', 'a sample')}); "
+                 + ("treat it as a pattern to check, not a verdict on the whole site." if small
+                    else "most of the site was covered."))
     return {"level": level, "basis": basis}
 
 
@@ -700,7 +712,7 @@ def plain_fields(d: dict[str, Any], population: str | None = None) -> dict[str, 
         "plain_why": spec.get("why") or d.get("why") or "",
         "plain_do": spec.get("do") or d.get("fix") or "",
         "plain_who": spec.get("who") or agent["who"],
-        "confidence": confidence(d["check_id"], d["status"]),
+        "confidence": confidence(d["check_id"], d["status"], d.get("sample")),
     }
 
 
