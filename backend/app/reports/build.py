@@ -98,6 +98,42 @@ def plain_summary(db: Session, audit_id: int, overall: float | None, counts: dic
             "access": access_groups(findings)}
 
 
+def performance_overview(metrics: list[dict]) -> dict[str, Any]:
+    """Tested URLs with mobile/desktop lab results and real-user (CrUX) data, kept apart."""
+    from app.providers.pagespeed import rate
+    lab, field, seen_field = [], [], set()
+    fmt = {"lcp_ms": lambda v: f"{v / 1000:.1f} s", "fcp_ms": lambda v: f"{v / 1000:.1f} s",
+           "speed_index_ms": lambda v: f"{v / 1000:.1f} s", "tbt_ms": lambda v: f"{round(v)} ms",
+           "inp_ms": lambda v: f"{round(v)} ms", "cls": lambda v: f"{v:.2f}"}
+
+    def cell(metric: str, v):
+        if v is None:
+            return None
+        r = rate(metric, v) if metric in ("lcp_ms", "cls", "tbt_ms", "fcp_ms", "inp_ms") else None
+        return {"value": fmt[metric](v), "rating": r}
+    for m in metrics:
+        if m["module"] != "performance" or not str(m["key"]).startswith("psi:") or not isinstance(m["value"], dict):
+            continue
+        v = m["value"]
+        if v.get("error"):
+            lab.append({"url": v["url"], "device": v["strategy"], "reason": v.get("reason"), "error": v["error"]})
+            continue
+        lab.append({"url": v["url"], "device": v["strategy"], "reason": v.get("reason"), "score": v.get("score"),
+                    **{k: cell(k, (v.get("lab") or {}).get(k)) for k in ("lcp_ms", "cls", "tbt_ms", "fcp_ms",
+                                                                         "speed_index_ms")}})
+        for scope, data, where in (("this page", v.get("field"), v["url"]),
+                                   ("whole site (origin)", v.get("origin_field"), "origin")):
+            if data and (where, v["strategy"]) not in seen_field:
+                seen_field.add((where, v["strategy"]))
+                field.append({"url": v["url"] if where != "origin" else "Whole site", "scope": scope,
+                              "device": v["strategy"],
+                              **{k: cell(k, data.get(k)) for k in ("lcp_ms", "inp_ms", "cls", "fcp_ms")}})
+                break  # URL-level data wins; the origin only fills in when the page has none
+    lab.sort(key=lambda r: (r["url"], r["device"] != "mobile"))
+    field.sort(key=lambda r: (r["scope"] != "this page", r["url"], r["device"] != "mobile"))
+    return {"lab": lab, "field": field, "tested_urls": sorted({r["url"] for r in lab})}
+
+
 def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
     audit = db.get(Audit, audit_id)
     if audit is None:
@@ -147,6 +183,7 @@ def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
                                        "sitemap_found", "sitemap_url_count", "llms_txt", "https", "variants",
                                        "js_site", "crawl")},
         "metrics": [{"module": m.module, "key": m.key, "value": m.value, "source": m.source} for m in metrics],
+        "performance": performance_overview([{"module": m.module, "key": m.key, "value": m.value} for m in metrics]),
         "pages": [dict(r._mapping) for r in pages],
     }
 

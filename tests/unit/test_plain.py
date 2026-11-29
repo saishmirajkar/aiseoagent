@@ -91,3 +91,23 @@ def test_crawler_coverage_counts():
     assert cov["discovered"] == 6  # /, a, b, private, c, scoped copy (cart is an action URL)
     assert cov["not_crawled_robots"] == 1 and cov["duplicate_addresses_skipped"] == 1
     assert cov["not_crawled_limit"] == 2  # b and c
+
+
+def test_performance_overview_keeps_lab_and_field_apart():
+    from app.reports.build import performance_overview
+    m = [{"module": "performance", "key": "psi:mobile:https://x.com/", "value": {
+             "url": "https://x.com/", "strategy": "mobile", "score": 49, "reason": "homepage", "error": None,
+             "lab": {"lcp_ms": 24700, "cls": 0.02, "tbt_ms": 422, "fcp_ms": 3100, "speed_index_ms": 9000},
+             "field": {}, "origin_field": {"lcp_ms": 5100, "inp_ms": 55, "cls": 0.11}}},
+         {"module": "performance", "key": "psi:desktop:https://x.com/", "value": {
+             "url": "https://x.com/", "strategy": "desktop", "score": 86, "reason": "homepage", "error": None,
+             "lab": {"lcp_ms": 2100}, "field": {"lcp_ms": 2000, "inp_ms": 40, "cls": 0.01}, "origin_field": {}}},
+         {"module": "performance", "key": "psi:mobile:https://x.com/p", "value": {
+             "url": "https://x.com/p", "strategy": "mobile", "error": "Lighthouse error: NO_FCP", "reason": "x"}}]
+    o = performance_overview(m)
+    mob = next(r for r in o["lab"] if r["url"] == "https://x.com/" and r["device"] == "mobile")
+    assert mob["lcp_ms"] == {"value": "24.7 s", "rating": "poor"} and mob["reason"] == "homepage"
+    assert any(r.get("error") for r in o["lab"])
+    scopes = {(r["scope"], r["device"]) for r in o["field"]}
+    assert scopes == {("whole site (origin)", "mobile"), ("this page", "desktop")}
+    assert o["tested_urls"] == ["https://x.com/", "https://x.com/p"]

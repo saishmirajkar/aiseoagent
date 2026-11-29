@@ -48,15 +48,20 @@ FIX_HINTS = {
 
 def pick_pages(ctx: AuditContext, n_templates: int) -> list[PageData]:
     """Homepage + the most-linked indexable page of each of the largest templates."""
+    return [p for p, _ in pick_pages_with_reasons(ctx, n_templates)]
+
+
+def pick_pages_with_reasons(ctx: AuditContext, n_templates: int) -> list[tuple[PageData, str]]:
     site = ctx.site
     home = site.homepage
-    chosen = [home] if home and home.is_ok else []
+    chosen = [(home, "homepage")] if home and home.is_ok else []
     groups: dict[str, list[PageData]] = defaultdict(list)
     for p in site.indexable_pages():
         if home is None or p.url != home.url:
             groups[p.template_key or "/"].append(p)
-    for _, pages in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:n_templates]:
-        chosen.append(max(pages, key=lambda p: (p.inlinks, -(p.depth or 99))))
+    for key, pages in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:n_templates]:
+        best = max(pages, key=lambda p: (p.inlinks, -(p.depth or 99)))
+        chosen.append((best, f"most-linked of {len(pages)} page(s) using the {key} template"))
     return chosen
 
 
@@ -108,7 +113,9 @@ class Performance(CheckModule):
     async def run(self, ctx: AuditContext) -> list[CheckResult]:
         if not ctx.integrations.get("pagespeed"):
             return [self.not_checked(c.id, NO_KEY) for c in self.checks]
-        pages = pick_pages(ctx, ctx.settings.budgets.pagespeed_templates)
+        picked = pick_pages_with_reasons(ctx, ctx.settings.budgets.pagespeed_templates)
+        pages = [p for p, _ in picked]
+        reasons = {p.url: why for p, why in picked}
         if not pages:
             return [self.not_applicable(c.id, "No indexable pages to test") for c in self.checks]
         client = PageSpeedClient(env().pagespeed_api_key)
@@ -122,7 +129,7 @@ class Performance(CheckModule):
         ok = [r for r in results if not r.error]
         for r in results:
             ctx.shared.setdefault("metrics", []).append(
-                ("performance", f"psi:{r.strategy}:{r.url}", r.to_json(),
+                ("performance", f"psi:{r.strategy}:{r.url}", {**r.to_json(), "reason": reasons.get(r.url)},
                  SOURCE_FIELD if r.field else SOURCE_LAB))
         if not ok:
             reason = f"PageSpeed Insights failed for every URL: {results[0].error}"
