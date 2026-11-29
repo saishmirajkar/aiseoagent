@@ -89,6 +89,40 @@ def _in_svg(node: LexborNode) -> bool:
     return False
 
 
+
+_LEADING_ZERO = re.compile(r'(:\s*)(0\d+)(\s*[,}\]])')
+_TRAILING_COMMA = re.compile(r",(\s*[}\]])")
+
+
+def jsonld_syntax_detail(raw: str, e: json.JSONDecodeError) -> dict:
+    """Where a JSON-LD block breaks, the offending line, and a fix we verified parses (when we can find one)."""
+    lines = raw.splitlines() or [raw]
+    line = lines[e.lineno - 1] if 0 < e.lineno <= len(lines) else ""
+    start = max(0, e.colno - 80)
+    out = {"error": e.msg, "line": e.lineno, "col": e.colno, "snippet": line[start:start + 160].strip()}
+    for pattern, repl, how in (
+            (_LEADING_ZERO, r'\1"\2"\3', "Put quotes around numbers that start with 0 (e.g. GTINs, SKUs, ZIP codes): "
+                                         "JSON numbers can't have a leading zero."),
+            (_TRAILING_COMMA, r"\1", "Remove the comma before the closing } or ]."),
+    ):
+        fixed = pattern.sub(repl, raw)
+        if fixed != raw:
+            try:
+                json.loads(fixed)
+            except json.JSONDecodeError:
+                continue
+            fixed_line = pattern.sub(repl, line)
+            out.update({"fix": how, "fixed_snippet": fixed_line[start:start + 160].strip(), "fix_verified": True})
+            return out
+    if "control character" in e.msg:
+        out["fix"] = "Escape line breaks and tabs inside text values (use \\n), or remove them."
+    elif "Expecting" in e.msg:
+        out["fix"] = ("Check the text around this position: an unescaped double quote inside a value, a missing comma "
+                      "between properties, or an unquoted value. Validate the block at validator.schema.org.")
+    else:
+        out["fix"] = "Fix the JSON syntax at this position and re-test at validator.schema.org."
+    return out
+
 def _jsonld_walk(obj, out: list[dict], context=None) -> None:
     if isinstance(obj, list):
         for x in obj:
@@ -208,6 +242,7 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
     # ------------------------------------------------------------- structured data
     jsonld: list[dict] = []
     sd_errors: list[str] = []
+    sd_syntax: list[dict] = []
     for s in tree.css("script"):
         stype = (_attr(s, "type") or "").strip().lower()
         if stype != "application/ld+json":
@@ -220,6 +255,7 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
             _jsonld_walk(json.loads(raw), jsonld)
         except json.JSONDecodeError as e:
             sd_errors.append(f"JSON-LD syntax error: {e.msg} (line {e.lineno}, col {e.colno})")
+            sd_syntax.append(jsonld_syntax_detail(raw, e))
     microdata: list[dict] = []
     rdfa: list[dict] = []
     if "itemscope" in html or "typeof=" in html or "vocab=" in html:
@@ -233,6 +269,7 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
             sd_errors.append(f"Microdata/RDFa parse error: {type(e).__name__}")
     page.structured_data = {
         "jsonld": jsonld[:100], "microdata": microdata, "rdfa": rdfa, "errors": sd_errors,
+        "syntax": sd_syntax[:10],
         "types": sorted({t for item in jsonld + microdata + rdfa for t in _types(item)}),
     }
     for item in jsonld:

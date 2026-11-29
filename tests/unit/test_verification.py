@@ -382,3 +382,27 @@ def test_only_low_value_orphans_is_a_warning():
              sitemap={BASE + "/pages/frontpage-02": None})
     r = run(InternalLinking(), ctx(s))["links.orphans"]
     assert r.status.value == "WARNING"
+
+
+def test_jsonld_syntax_error_has_snippet_and_verified_fix():
+    from app.crawler.parser import parse_page
+    from app.crawler.urls import SiteScope
+    from app.sitemodel.types import PageData
+    block = ('{"@context": "http://schema.org/", "@type": "Product", "name": "Westsider",\n'
+             ' "offers": {"@type": "Offer", "sku": "012052001070", "gtin12": 012011004085, "price": "300"}}')
+    p = PageData(url="https://s.com/products/w", final_url="https://s.com/products/w")
+    parse_page(p, f'<html><head><script type="application/ld+json">{block}</script></head><body>x</body></html>',
+               SiteScope("s.com"))
+    d = p.structured_data["syntax"][0]
+    assert d["line"] == 2 and '"gtin12": 012011004085' in d["snippet"]
+    assert d["fix_verified"] and '"gtin12": "012011004085"' in d["fixed_snippet"] and "leading zero" in d["fix"]
+
+
+def test_schema_errors_list_type_error_and_fix():
+    from app.modules.m09_schema import SchemaMarkup
+    yoast_like = {"@type": "WebPage", "name": "About"}  # no @context
+    s = site([page("/", structured_data={"jsonld": [yoast_like], "microdata": [], "rdfa": [], "errors": [],
+                                         "types": ["WebPage"]})])
+    r = run(SchemaMarkup(), ctx(s))["schema.syntax"]
+    e = r.items[0].evidence["errors"][0]
+    assert e["schema_type"] == "WebPage" and "Missing @context" in e["error"] and '"@context": "https://schema.org"' in e["fix"]

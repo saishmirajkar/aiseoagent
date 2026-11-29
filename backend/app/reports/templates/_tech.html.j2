@@ -4,11 +4,19 @@
 {% if f.summary %}<p>{{ f.summary }}</p>{% endif %}
 {% if f.status in ['FAIL','WARNING'] %}<p><b>Why:</b> {{ f.why }}<br><b>Fix:</b> {{ f.fix }}</p>{% endif %}
 {% if f.generated_fix %}<div class="muted">Ready-made fix</div><pre>{{ f.generated_fix|fix_code }}</pre>{% endif %}
-{% if f['items'] %}
+{% if f['items'] and f.check_id == 'schema.syntax' %}
+<div class="scroll"><table><thead><tr><th>Page</th><th>Schema type</th><th>Error</th><th>Code at the error</th><th>Recommended fix</th></tr></thead><tbody>
+{% for it in f['items'][:50] %}{% for e in (it.evidence.errors if it.evidence is mapping else []) %}{% if e is mapping %}
+<tr><td class="url">{{ it.url }}</td><td>{{ e.schema_type }}</td><td>{{ e.error }}{% if e.line %} (line {{ e.line }}, col {{ e.col }}){% endif %}</td>
+<td>{% if e.snippet %}<pre>{{ e.snippet }}</pre>{% endif %}</td>
+<td>{{ e.fix }}{% if e.fixed_snippet %}<pre>{{ e.fixed_snippet }}</pre>{% if e.fix_verified %}<span class="muted">Checked: the corrected code parses.</span>{% endif %}{% endif %}</td></tr>
+{% endif %}{% endfor %}{% endfor %}
+</tbody></table></div>
+{% elif f['items'] %}
 <div class="scroll"><table><thead><tr><th>Page</th><th>Details</th><th>Ready-made fix</th></tr></thead><tbody>
 {% for it in f['items'][:50] %}<tr><td class="url">{{ it.url or '—' }}</td><td>{{ it.evidence|evidence }}</td><td>{% if it.generated_fix %}<pre>{{ it.generated_fix|fix_code }}</pre>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
-{% if f['items']|length > 50 or f.items_truncated %}<p class="muted">Showing 50 of {{ f['items']|length + f.items_truncated }}. See the CSV/JSON export for all.</p>{% endif %}
 {% endif %}
+{% if f['items'] and (f['items']|length > 50 or f.items_truncated) %}<p class="muted">Showing 50 of {{ f['items']|length + f.items_truncated }}. See the CSV/JSON export for all.</p>{% endif %}
 {% if f.sources %}<div class="muted">Source: {{ f.sources|join(', ') }}{% if f.confidence %} · Confidence: {{ f.confidence.level }} ({{ f.confidence.basis }}){% endif %}</div>{% endif %}
 </div></details>

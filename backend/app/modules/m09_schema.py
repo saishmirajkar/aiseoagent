@@ -141,6 +141,22 @@ def looks_local(site: SiteModel, ctx: AuditContext) -> bool:
     return bool(home and home.nap.get("address_element") and (home.nap.get("tel_links") or home.nap.get("text_phones")))
 
 
+
+def error_fix(schema_type: str, error: str) -> str:
+    """The concrete change that resolves a validation error."""
+    e = error.lower()
+    if "missing @context" in e:
+        return 'Add "@context": "https://schema.org" to the top-level object of this JSON-LD block.'
+    if "@context is not schema.org" in e:
+        return 'Set "@context" to "https://schema.org".'
+    if "no @type" in e:
+        return 'Add an "@type" (for example "Organization", "Product" or "Article") so search engines know what it is.'
+    if "breadcrumblist should have at least 2 items" in e:
+        return ("List the full trail, at least 2 ListItem entries (e.g. Home → this page), each with position, name "
+                "and item (URL); or remove the BreadcrumbList if the page has no breadcrumb trail.")
+    return f"Correct the {schema_type} markup as described and re-test at validator.schema.org."
+
+
 # ---------------------------------------------------------------------------- page types
 def detect_types(page: PageData, site: SiteModel, local: bool) -> list[tuple[str, str]]:
     """Expected schema types for a page, with the reason each was inferred."""
@@ -447,7 +463,10 @@ class SchemaMarkup(CheckModule):
                      if not ((k := json.dumps(i, sort_keys=True, default=str)) in seen_items or seen_items.add(k))]
             if items or sd.get("errors"):
                 with_sd += 1
-            errs = list(sd.get("errors", []))
+            syntax_details = list(sd.get("syntax") or [])
+            errs: list[dict] = [{"schema_type": "JSON-LD block", **d} for d in syntax_details]
+            errs += [{"schema_type": "(markup)", "error": e, "fix": "Fix the markup and re-test at validator.schema.org."}
+                     for e in sd.get("errors", []) if not e.startswith("JSON-LD syntax error") or not syntax_details]
             req, rec = [], []
             corrections: list[dict] = []
             present: set[str] = set()
@@ -461,7 +480,7 @@ class SchemaMarkup(CheckModule):
                         by_type[ct].append(item)
                 vals = validate(item, jsonld=is_jsonld)
                 for v in vals:
-                    errs += [f"{v.type}: {e}" for e in v.errors]
+                    errs += [{"schema_type": v.type, "error": e, "fix": error_fix(v.type, e)} for e in v.errors]
                     if v.missing_required:
                         req.append({"type": v.type, "missing": v.missing_required, "name": item_name(item)})
                     if v.missing_recommended:
@@ -471,7 +490,7 @@ class SchemaMarkup(CheckModule):
                     if fix:
                         corrections.append(fix)
             if errs:
-                syntax.append(FindingItem(p.url, {"errors": errs[:10]}))
+                syntax.append(FindingItem(p.url, {"errors": errs[:10]}))  # type, exact error, snippet and fix each
             fix = _merge_fixes(corrections)
             if req:
                 required.append(FindingItem(p.url, {"items": req[:10]}, generated_fix=fix))
