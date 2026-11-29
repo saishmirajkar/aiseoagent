@@ -21,8 +21,11 @@ UTILITY_EXTRA = re.compile(r"/(order-[a-z]+|404|not-found|subscribe|newsletter|u
                            r"success|error)([-/]|$)|-(success|error)/?$", re.I)
 ARCHIVE = re.compile(r"/(tag|tags|tagged|author|category|categories|portfolio-category|archive|archives)/|"
                      r"/(19|20)\d{2}(/\d{2})?/?$|/(19|20)\d{2}/\d{2}/\d{2}/?$", re.I)
-LEFTOVER = re.compile(r"(^|/)(copy-of-[^/]*|[^/]*-copy(-\d+)?|untitled[^/]*|frontpage-\d+|home\d+(-\d+)?|new-page(-\d+)*|"
-                      r"sample-page|hello-world|test(-page)?|demo[^/]*|draft[^/]*)/?$", re.I)
+LEFTOVER = re.compile(r"(^|/)(copy-of-[^/]*|[^/]*-copy(-\d+)?|untitled[^/]*|frontpage-\d+|home\d+(-\d+)?|"
+                      r"sample-page|hello-world)/?$", re.I)
+# generic names a site builder gives new pages: leftovers only when the title looks unfinished too
+GENERIC_SLUG = re.compile(r"(^|/)(new-page(-\d+)*|page-\d+|test(-page)?|demo[^/]*|draft[^/]*)/?$", re.I)
+UNFINISHED_TITLE = re.compile(r"^\s*(copy of|untitled|new page|test|demo|draft|sample|home\d)\b|^\s*$", re.I)
 PRODUCT = re.compile(r"/(products?|item|p)/[^/]+/?$", re.I)
 CATEGORY = re.compile(r"/(collections|product-category|shop|store|catalog|catalogue)(/[^/]+)?/?$", re.I)
 SERVICE = re.compile(r"/(services?|solutions|what-we-do|capabilities|offerings|pricing|packages|"
@@ -49,6 +52,8 @@ def page_type(url: str, page: PageData | None, site: SiteModel) -> str:
         return "policy"
     if LEFTOVER.search(path):
         return "leftover"
+    if GENERIC_SLUG.search(path) and (page is None or UNFINISHED_TITLE.search(_bare_title(page.title))):
+        return "leftover"
     types = set(((page.structured_data or {}).get("types") or []) if page else [])
     og = ((page.og or {}).get("type") or "").lower() if page else ""
     if PRODUCT.search(path) or og == "product" or "Product" in types:
@@ -68,6 +73,11 @@ def page_type(url: str, page: PageData | None, site: SiteModel) -> str:
     if page is not None and page.depth is not None and page.depth <= 1 and page.word_count >= 150:
         return "service"  # linked from the homepage and substantial: a main offer page
     return "page"
+
+
+def _bare_title(title: str | None) -> str:
+    """The page's own part of the title ("New Page — Brand" → "New Page")."""
+    return re.split(r"\s+[|–—-]\s+", title or "")[0]
 
 
 def priority_of(url: str, page: PageData | None, site: SiteModel) -> tuple[str, str]:

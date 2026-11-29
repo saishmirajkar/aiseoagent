@@ -23,6 +23,13 @@ def test_page_types():
     assert t["/pages/contact-us"] == t["/aboutus"] == "key info" and t["/services/screen-printing"] == "service"
 
 
+def test_generic_builder_slugs_need_an_unfinished_title():
+    s = site([page("/new-page", title="Screen Print & Heat Transfers — GTLA"), page("/new-page-3", title="New Page — GTLA"),
+              page("/test", title="")])
+    t = {u: page_type(BASE + u, s.pages[BASE + u], s) for u in ("/new-page", "/new-page-3", "/test")}
+    assert t["/new-page"] != "leftover" and t["/new-page-3"] == "leftover" and t["/test"] == "leftover"
+
+
 SPEC = CheckSpec("meta.description_missing", "Missing meta description", Level.HIGH, Level.LOW, "why", "fix",
                  population="pages")
 

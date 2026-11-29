@@ -174,9 +174,9 @@ dl.glossary dt{font-weight:650;margin-top:8px}dl.glossary dd{margin:0 0 0 0;colo
 <table><thead><tr><th>Page</th><th>Suggested keyword</th><th>Intent</th><th>Monthly searches</th><th>Difficulty</th><th>Search Console (90 days)</th><th>Data</th></tr></thead><tbody>
 {% for r in keywords.rows %}<tr><td class="url">{{ r.url }}</td><td>{{ r.keyword }}</td>
 <td>{{ r.intent or '–' }}<div class="muted small">{{ r.intent_source }}</div></td>
-<td>{% if r.monthly_searches is not none %}{{ r.monthly_searches }}{% elif r.relative_interest is not none %}{{ r.relative_interest }} (relative){% else %}–{% endif %}{% if r.volume_source %}<div class="muted small">{{ r.volume_source }}</div>{% endif %}</td>
-<td>{{ r.difficulty if r.difficulty is not none else '–' }}{% if r.difficulty_source %}<div class="muted small">{{ r.difficulty_source }}</div>{% endif %}</td>
-<td>{% if r.gsc_impressions is not none %}{{ r.gsc_clicks }} clicks · {{ r.gsc_impressions }} impressions · position {{ r.gsc_position }}{% endif %}{% if r.gsc_top_queries %}<div class="muted small">Top queries: {{ r.gsc_top_queries|join(', ') }}</div>{% endif %}{% if r.gsc_impressions is none and not r.gsc_top_queries %}–{% endif %}</td>
+<td>{% if (r.monthly_searches is defined and r.monthly_searches is not none) %}{{ r.monthly_searches }}{% elif (r.relative_interest is defined and r.relative_interest is not none) %}{{ r.relative_interest }} (relative){% else %}–{% endif %}{% if r.volume_source %}<div class="muted small">{{ r.volume_source }}</div>{% endif %}</td>
+<td>{{ r.difficulty if (r.difficulty is defined and r.difficulty is not none) else '–' }}{% if r.difficulty_source %}<div class="muted small">{{ r.difficulty_source }}</div>{% endif %}</td>
+<td>{% if (r.gsc_impressions is defined and r.gsc_impressions is not none) %}{{ r.gsc_clicks }} clicks · {{ r.gsc_impressions }} impressions · position {{ r.gsc_position }}{% endif %}{% if r.gsc_top_queries %}<div class="muted small">Top queries: {{ r.gsc_top_queries|join(', ') }}</div>{% endif %}{% if (r.gsc_impressions is not defined or r.gsc_impressions is none) and not r.gsc_top_queries %}–{% endif %}</td>
 <td>{{ r.data }}</td></tr>{% endfor %}
 </tbody></table></div></details>
 {% endif %}

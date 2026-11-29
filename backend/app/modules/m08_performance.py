@@ -61,7 +61,8 @@ def pick_pages_with_reasons(ctx: AuditContext, n_templates: int) -> list[tuple[P
             groups[p.template_key or "/"].append(p)
     for key, pages in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:n_templates]:
         best = max(pages, key=lambda p: (p.inlinks, -(p.depth or 99)))
-        chosen.append((best, f"most-linked of {len(pages)} page(s) using the {key} template"))
+        chosen.append((best, f"most-linked of {len(pages)} pages under {key}" if len(pages) > 1
+                       else f"main page ({key})"))
     return chosen
 
 

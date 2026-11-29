@@ -668,8 +668,9 @@ def coverage_sentence(crawl: dict, sitemap_found: bool | None, sitemap_count: in
             out.append(f"{crawl['duplicate_addresses_skipped']} duplicate product addresses (the same products listed "
                        "under a collection URL) were skipped; their main product pages were checked.")
         if crawl.get("not_crawled_robots"):
-            out.append(f"{crawl['not_crawled_robots']} address{'es are' if crawl['not_crawled_robots'] != 1 else ' is'}"
-                       " blocked by your robots.txt, so they weren't crawled.")
+            n_r = crawl["not_crawled_robots"]
+            out.append(f"{n_r} address{'es are' if n_r != 1 else ' is'} blocked by your robots.txt, so "
+                       f"{'they weren' if n_r != 1 else 'it wasn'}'t crawled.")
         return " ".join(out)
     if crawl.get("limit_reached") and not crawl.get("link_crawl_complete"):
         return (f"Our agents checked {n} pages, the limit set for this audit, found by following links{sm}. Your site "
