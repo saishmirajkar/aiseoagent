@@ -17,6 +17,7 @@ from app.modules.base import AuditContext, AuditInput, CheckModule, CheckResult
 from app.modules.common import MAX_ITEMS
 from app.modules.registry import all_modules, run_module
 from app.reports.build import build_report_data, missing_summary, render_csv, render_html, render_json, top_fixes
+from app.modules.prioritise import prioritise
 from app.scoring.scorer import check_score, compute, priority
 from app.sitemodel.persist import apply_page_text_retention, clear_audit_data, save_site_model
 from app.storage.blobs import blob_store
@@ -166,6 +167,7 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
             return "cancelled"
         await progress.module(m.key, "running")
         results, status, error, ms = await run_module(m, ctx)
+        prioritise(results, site)
         rows = _finding_rows(audit_id, m, results)
         measured = [r for r in results if r.status.value in ("PASS", "WARNING", "FAIL")]
         applicable = [r for r in results if r.status.value != "N/A"]
