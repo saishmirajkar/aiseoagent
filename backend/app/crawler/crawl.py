@@ -28,7 +28,7 @@ from app.crawler.sitemap import collect_sitemaps
 from app.crawler.urls import (
     SiteScope, ensure_scheme, host_of, is_action_url, is_scoped_product_url, looks_like_page, normalize_url, origin_of, toggle_www,
 )
-from app.sitemodel.builder import build_model
+from app.sitemodel.builder import analysed_counts, build_model
 from app.sitemodel.types import ImageAsset, PageData, SiteFacts, SiteModel, UrlStatus
 
 log = logging.getLogger(__name__)
@@ -226,9 +226,26 @@ class Crawler:
             "renderer_error": self.renderer.unavailable if self.renderer else None,
             "robots_unreachable": self.robots.unreachable,
         }
+        facts.crawl.update(self._coverage(sm.urls))
         model = SiteModel(facts=facts, pages=self.pages, images=images, url_status=self.url_status,
                           sitemap_urls=sm.urls, robots=self.robots)
-        return build_model(model)
+        model = build_model(model)
+        facts.crawl.update(analysed_counts(model))
+        return model
+
+    def _coverage(self, sitemap_urls: dict[str, str | None]) -> dict:
+        """Discovered vs crawled: every internal page address we learned about, and why some weren't fetched."""
+        def page_like(u: str) -> bool:
+            return self.scope.is_internal(u) and looks_like_page(u) and not is_action_url(u)
+        discovered = {u for u in self.seen if page_like(u)} | {u for u in sitemap_urls if page_like(u)}
+        discovered |= {d[2] for d in self._deferred}
+        fetched = {u for u in self.pages}
+        blocked = {u for u, st in self.url_status.items() if st.blocked_by_robots and u in discovered}
+        dup = {d[2] for d in self._deferred} - fetched
+        left = discovered - fetched - blocked - dup
+        return {"discovered": len(discovered | fetched), "from_sitemap": sum(1 for u in sitemap_urls if page_like(u)),
+                "not_crawled_limit": len(left) if self.fetched >= self.cfg.max_pages else 0,
+                "not_crawled_robots": len(blocked), "duplicate_addresses_skipped": len(dup)}
 
     # ------------------------------------------------------------------ BFS
     async def _crawl_queue(self, queue: asyncio.PriorityQueue, sitemap_urls: dict[str, str | None]) -> None:

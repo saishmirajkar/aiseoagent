@@ -18,7 +18,7 @@ from app.db.models import Audit, Finding, Link, Metric, ModuleRun, Page, Site, S
 from app.modules.base import CATEGORY_LABELS
 from app.modules.registry import all_modules
 from app.reports.plain import (
-    access_groups, agent_summaries, counts_sentence, coverage_sentence, grade, plain_fields,
+    access_groups, agent_summaries, counts_sentence, coverage_sentence, coverage_table, grade, plain_fields,
 )
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -94,6 +94,7 @@ def plain_summary(db: Session, audit_id: int, overall: float | None, counts: dic
             "pages_checked": crawl.get("pages_fetched"),
             "coverage_sentence": coverage_sentence(crawl, facts.get("sitemap_found"), facts.get("sitemap_url_count"),
                                                    is_one_page_site(db, audit_id, facts)),
+            "coverage_table": coverage_table(crawl),
             "access": access_groups(findings)}
 
 

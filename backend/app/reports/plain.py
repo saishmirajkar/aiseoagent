@@ -633,10 +633,47 @@ def coverage_sentence(crawl: dict, sitemap_found: bool | None, sitemap_count: in
         return ("Your website is a single page: every link on it jumps to a section of the same page, and there is "
                 "no page list (sitemap). So our agents checked that one page in full.")
     sm = f" and your page list (sitemap) of {sitemap_count} addresses" if sitemap_found and sitemap_count else ""
+    if crawl.get("discovered") is not None and crawl.get("analysed") is not None:
+        d, a = crawl["discovered"], crawl["analysed"]
+        out = [f"Our agents discovered {d} page addresses by following links{sm}, crawled {n} of them and "
+               f"analysed {a} indexable page{'s' if a != 1 else ''} in depth."]
+        other = n - a
+        if other > 0:
+            out.append(f"The other {other} crawled address{'es were' if other != 1 else ' was'} redirects, errors, "
+                       "pages hidden from Google (noindex or pointing to another page) or page 2+ of a list.")
+        if crawl.get("not_crawled_limit"):
+            out.append(f"{crawl['not_crawled_limit']} discovered address{'es were' if crawl['not_crawled_limit'] != 1 else ' was'}"
+                       f" not crawled because the audit's page limit ({crawl.get('limit')}) was reached; raise the "
+                       "limit for a complete check.")
+        if crawl.get("duplicate_addresses_skipped"):
+            out.append(f"{crawl['duplicate_addresses_skipped']} duplicate product addresses (the same products listed "
+                       "under a collection URL) were skipped; their main product pages were checked.")
+        if crawl.get("not_crawled_robots"):
+            out.append(f"{crawl['not_crawled_robots']} address{'es are' if crawl['not_crawled_robots'] != 1 else ' is'}"
+                       " blocked by your robots.txt, so they weren't crawled.")
+        return " ".join(out)
     if crawl.get("limit_reached") and not crawl.get("link_crawl_complete"):
         return (f"Our agents checked {n} pages, the limit set for this audit, found by following links{sm}. Your site "
                 "has more pages; raise the page limit when starting an audit for a complete check.")
     return f"Our agents found and checked all {n} pages reachable by following links{sm}."
+
+
+def coverage_table(crawl: dict) -> list[dict[str, Any]]:
+    """Discovered → crawled → analysed, for the report's coverage box (empty for older audits)."""
+    if crawl.get("discovered") is None:
+        return []
+    rows = [("Discovered", crawl.get("discovered"), "Internal page addresses found in links and the sitemap"),
+            ("Crawled", crawl.get("pages_fetched"), f"Fetched by our crawler (limit {crawl.get('limit')})"),
+            ("Analysed", crawl.get("analysed"), "Indexable HTML pages the per-page checks looked at"),
+            ("Not crawled: page limit", crawl.get("not_crawled_limit"), "Raise the page limit to include them"),
+            ("Not crawled: duplicate addresses", crawl.get("duplicate_addresses_skipped"),
+             "Collection-scoped copies of product pages"),
+            ("Not crawled: blocked by robots.txt", crawl.get("not_crawled_robots"), "Disallowed for search engines"),
+            ("Crawled but not analysed: not indexable", crawl.get("not_indexable"),
+             "noindex, canonicalised elsewhere or blocked"),
+            ("Crawled but not analysed: redirects", crawl.get("redirects"), "Followed to their target"),
+            ("Crawled but not analysed: errors", crawl.get("errors"), "4xx/5xx or failed to load")]
+    return [{"label": a, "value": b, "note": c} for a, b, c in rows if b]
 
 
 def access_groups(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:

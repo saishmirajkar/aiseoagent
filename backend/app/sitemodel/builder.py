@@ -117,3 +117,14 @@ def build_model(model: SiteModel) -> SiteModel:
             groups.append(sorted(merged))
     model.duplicate_groups = sorted(groups, key=len, reverse=True)
     return model
+
+
+def analysed_counts(model: SiteModel) -> dict:
+    """Of the crawled URLs: which were real HTML pages, which could be indexed, and which the per-page
+    content checks analysed (indexable pages minus page 2+ copies of listings)."""
+    html = model.html_pages()
+    return {"html_pages": len(html), "indexable": len(model.indexable_pages()),
+            "analysed": len(model.content_pages()),
+            "not_indexable": len([p for p in html if not p.indexable]),
+            "errors": len([p for p in model.pages.values() if not p.is_ok and not p.redirect_chain]),
+            "redirects": len([p for p in model.pages.values() if p.redirect_chain])}

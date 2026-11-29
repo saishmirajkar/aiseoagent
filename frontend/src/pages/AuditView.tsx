@@ -119,6 +119,16 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
           <div className="legend"><span>🔴 Needs fixing</span><span>🟠 Could be better</span><span>🟢 Looks good</span><span>⚪ Couldn't check</span></div>
         </div>
       </div>
+      {plain.coverage_table?.length > 0 && (
+        <details className="card">
+          <summary className="small">How much of the site we covered</summary>
+          <table className="small"><tbody>
+            {plain.coverage_table.map((r: any) => (
+              <tr key={r.label}><th style={{ textAlign: "left" }}>{r.label}</th><td>{r.value}</td><td className="muted">{r.note}</td></tr>
+            ))}
+          </tbody></table>
+        </details>
+      )}
       <p className="muted small">
         The score is like a health check: how many checks your site passed, weighted by how much each one matters.
         It is not your position in Google.

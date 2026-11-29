@@ -61,6 +61,13 @@ dl.glossary dt{font-weight:650;margin-top:8px}dl.glossary dd{margin:0 0 0 0;colo
     </div>
   </div>
   <div class="legend"><span>🔴 Needs fixing</span><span>🟠 Could be better</span><span>🟢 Looks good</span><span>⚪ Couldn't check or doesn't apply</span></div>
+  {% if plain.coverage_table %}
+  <details style="margin-top:8px"><summary class="small">How much of the site we covered</summary>
+    <table class="small"><tbody>
+    {% for r in plain.coverage_table %}<tr><th style="text-align:left">{{ r.label }}</th><td>{{ r.value }}</td><td class="muted">{{ r.note }}</td></tr>{% endfor %}
+    </tbody></table>
+  </details>
+  {% endif %}
   <p class="muted small" style="margin:8px 0 0">The score is like a health check: it shows how many of our checks your site passed, weighted by how much each one matters. It is not your position in Google.</p>
 </div>
 

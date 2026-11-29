@@ -58,3 +58,36 @@ def test_coverage_confidence_and_access():
                        _f(status="NOT_CHECKED", reason="This module is not built yet", plain_title="B"),
                        _f(status="NOT_CHECKED", reason="Search Console needed", plain_title="C")])
     assert g[0]["checks"] == ["A", "C"] and "later update" in g[-1]["need"]
+
+
+def test_coverage_discovered_crawled_analysed():
+    from app.reports.plain import coverage_sentence, coverage_table
+    crawl = {"pages_fetched": 600, "limit": 600, "limit_reached": True, "discovered": 820, "analysed": 355,
+             "not_crawled_limit": 70, "duplicate_addresses_skipped": 150, "not_crawled_robots": 0,
+             "not_indexable": 200, "redirects": 30, "errors": 15}
+    s = coverage_sentence(crawl, True, 302, False)
+    assert "discovered 820" in s and "crawled 600" in s and "analysed 355" in s
+    assert "70 discovered addresses were not crawled because the audit's page limit (600)" in s
+    assert "150 duplicate product addresses" in s and "robots" not in s
+    rows = {r["label"]: r["value"] for r in coverage_table(crawl)}
+    assert rows["Discovered"] == 820 and rows["Analysed"] == 355 and "Not crawled: blocked by robots.txt" not in rows
+    assert coverage_table({"pages_fetched": 5}) == []
+
+
+def test_crawler_coverage_counts():
+    import itertools
+    from types import SimpleNamespace
+    from app.crawler.crawl import Crawler
+    from app.crawler.urls import SiteScope
+    from app.sitemodel.types import UrlStatus
+    B = "https://s.com"
+    c = Crawler.__new__(Crawler)
+    c.scope, c.cfg, c.fetched = SiteScope("s.com"), SimpleNamespace(max_pages=2), 2
+    c.seen = {B + "/", B + "/a", B + "/b", B + "/private", B + "/cart"}
+    c.pages = {B + "/": None, B + "/a": None}
+    c.url_status = {B + "/private": UrlStatus(url=B + "/private", status=None, blocked_by_robots=True)}
+    c._deferred = [(5000, 1, B + "/collections/x/products/y", 1, "link")]
+    cov = c._coverage({B + "/c": None, B + "/a": None})
+    assert cov["discovered"] == 6  # /, a, b, private, c, scoped copy (cart is an action URL)
+    assert cov["not_crawled_robots"] == 1 and cov["duplicate_addresses_skipped"] == 1
+    assert cov["not_crawled_limit"] == 2  # b and c
