@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from urllib.parse import urlsplit
 
-from app.crawler.urls import is_action_url, is_pagination
+from app.crawler.urls import is_action_url, is_pagination, is_scoped_product_url
 from app.sitemodel.builder import _canonical_of
 from app.modules.base import (
     AuditContext, Category, CheckModule, CheckResult, CheckSpec, FindingItem, Level, Need, Status,
@@ -56,6 +56,41 @@ def _group_links(pairs: list[tuple[str, str, str]]) -> list[FindingItem]:
              for (a, t), srcs in groups.items()]
     items.sort(key=lambda i: -i.evidence["pages"])
     return items
+
+
+
+ORPHAN_ORDER = {"important page": 0, "other content page": 1, "product variant or duplicate": 2,
+                "filtered or parameter URL": 3, "archived or leftover page": 4, "policy or utility page": 5}
+VARIANT = re.compile(r"-\d{1,2}/?$|-copy(-\d+)?/?$|[?&]variant=", re.I)
+
+
+def classify_orphan(url: str, page, site, dup_of: dict[str, str]) -> dict:
+    """What kind of page an orphan is, and the matching recommendation (so the advice isn't 'link everything')."""
+    from app.modules.prioritise import PRODUCT, page_type
+    t = page_type(url, page, site)
+    words = page.word_count if page is not None else None
+    ev = {"page_type": t, "word_count": words}
+    if url in dup_of:
+        ev["duplicate_of"] = dup_of[url]
+    product_like = t in ("product", "category", "page") or PRODUCT.search(urlsplit(url).path)
+    if url in dup_of or is_scoped_product_url(url) or (product_like and VARIANT.search(url)):
+        kind, do = "product variant or duplicate", ("Redirect it to the main version (or set a canonical) and "
+                                                    "remove it from the sitemap.")
+    elif urlsplit(url).query and not is_pagination(url):
+        kind, do = "filtered or parameter URL", "Remove it from the sitemap; filtered and parameter URLs shouldn't be listed."
+    elif t in ("leftover", "archive"):
+        kind, do = "archived or leftover page", ("Delete it (or redirect it to the closest live page) and remove it from "
+                                                 "the sitemap, unless it still has a purpose.")
+    elif t in ("policy", "utility", "pagination"):
+        kind, do = "policy or utility page", ("Fine without content links; link policies from the footer, and remove "
+                                              "duplicate or utility pages (order status, thank-you) from the sitemap.")
+    elif t in ("product", "category", "service", "key info", "article", "home") or (words or 0) >= 150:
+        kind, do = "important page", ("Link to it from relevant pages (menu, category or related content) so "
+                                      "visitors and Google can find it.")
+    else:
+        kind, do = "other content page", ("Link to it if it's useful to visitors; otherwise remove it from the sitemap "
+                                          "or delete it.")
+    return {**ev, "orphan_type": kind, "recommendation": do}
 
 
 class InternalLinking(CheckModule):
@@ -114,6 +149,7 @@ class InternalLinking(CheckModule):
                     linked.add(l.target)
                     linked.add(_canonical_of(site, l.target))  # /collections/x/products/y counts for /products/y
         sm = site.sitemap_urls
+        dup_of = {u: g[0] for g in site.duplicate_groups for u in g[1:]}
         orphans = []
         non_html = 0
         for u in sm:
@@ -129,12 +165,19 @@ class InternalLinking(CheckModule):
                 continue
             if p is None and (st is None or st.status != 200 or st.redirects):
                 continue  # only confirmed live pages
-            orphans.append(FindingItem(u, {"in_sitemap": True, "crawled": p is not None}))
+            orphans.append(FindingItem(u, {"in_sitemap": True, "crawled": p is not None,
+                                           **classify_orphan(u, p, site, dup_of)}))
+        orphans.sort(key=lambda i: ORPHAN_ORDER.get(i.evidence["orphan_type"], 9))
         if not sm:
             out.append(self.not_applicable("links.orphans", "No sitemap to compare against"))
         else:
-            r = self.by_population("links.orphans", orphans, len(sm) - non_html, fail=not truncated,
-                                   summary=f"{len(orphans)} sitemap page(s) with no internal links{caveat}"
+            kinds = Counter(i.evidence["orphan_type"] for i in orphans)
+            breakdown = ", ".join(f"{n} {k}" for k, n in sorted(kinds.items(), key=lambda kv: ORPHAN_ORDER.get(kv[0], 9)))
+            important = kinds.get("important page", 0)
+            r = self.by_population("links.orphans", orphans, len(sm) - non_html,
+                                   fail=not truncated and important > 0,
+                                   summary=f"{len(orphans)} sitemap page(s) with no internal links"
+                                           + (f": {breakdown}" if breakdown else "") + caveat
                                            + (f" ({non_html} non-HTML sitemap entries such as images or PDFs "
                                               "were ignored)" if non_html else ""))
             if orphans and complete:

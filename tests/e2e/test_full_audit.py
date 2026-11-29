@@ -170,7 +170,10 @@ def test_persisted_site_model(audit_result, db):
 def test_phase2_modules(audit_result):
     d, b = audit_result["data"], audit_result["base"]
     orph = _f(d, "links.orphans")
-    assert orph["status"] == "FAIL" and f"{b}/orphan" in _urls(orph)  # link crawl was complete
+    assert f"{b}/orphan" in _urls(orph)  # link crawl was complete
+    # /orphan repeats /about's title and text: classified as a duplicate to redirect, not a page to link
+    ev = next(i["evidence"] for i in orph["items"] if i["url"] == f"{b}/orphan")
+    assert ev["orphan_type"] == "product variant or duplicate" and orph["status"] == "WARNING"
     assert _f(d, "links.generic_anchors")["affected"] >= 1  # "Read more" on the blog post
     missing = {(i["url"], i["evidence"]["missing_type"]) for i in _f(d, "schema.missing_types")["items"]}
     assert (f"{b}/", "Organization") in missing and (f"{b}/", "WebSite") in missing

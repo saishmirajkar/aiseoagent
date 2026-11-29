@@ -357,3 +357,28 @@ def test_gravity_forms_honeypot_is_not_content():
     p = PageData(url="https://x.com/contact/", final_url="https://x.com/contact/")
     parse_page(p, html, SiteScope("x.com"))
     assert "Comments" not in p.text
+
+
+def test_orphans_are_classified_before_recommending():
+    from app.modules.m04_internal_links import InternalLinking
+    long_text = " ".join(["handmade leather sneakers built in los angeles"] * 40)
+    s = site([page("/", links=[link("/about")]), page("/about"),
+              page("/products/westsider", text=long_text, word_count=320),
+              page("/pages/frontpage-02"), page("/pages/privacy-rights-1"), page("/products/westsider-copy")],
+             sitemap={BASE + u: None for u in ["/products/westsider", "/pages/frontpage-02", "/pages/privacy-rights-1",
+                                               "/products/westsider-copy"]})
+    r = run(InternalLinking(), ctx(s))["links.orphans"]
+    kinds = {i.url[len(BASE):]: i.evidence["orphan_type"] for i in r.items}
+    assert kinds == {"/products/westsider": "important page", "/pages/frontpage-02": "archived or leftover page",
+                     "/pages/privacy-rights-1": "policy or utility page",
+                     "/products/westsider-copy": "product variant or duplicate"}
+    assert r.items[0].url == BASE + "/products/westsider" and "recommendation" in r.items[0].evidence
+    assert "1 important page" in r.summary
+
+
+def test_only_low_value_orphans_is_a_warning():
+    from app.modules.m04_internal_links import InternalLinking
+    s = site([page("/", links=[link("/about")]), page("/about"), page("/pages/frontpage-02")],
+             sitemap={BASE + "/pages/frontpage-02": None})
+    r = run(InternalLinking(), ctx(s))["links.orphans"]
+    assert r.status.value == "WARNING"
