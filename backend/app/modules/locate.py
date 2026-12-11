@@ -86,5 +86,7 @@ def add_locations(results: list[CheckResult], site: SiteModel) -> list[CheckResu
                 if isinstance(ev.get(k), str) and "where" not in ev:
                     loc = where_text(page.sections, ev[k])
                     if loc:
-                        ev["where"] = f'main content, under "{loc["section"]}" (section {loc["section_number"]})'
+                        ev["where"] = (f'main content, under "{loc["section"]}" (section {loc["section_number"]})'
+                                       if loc.get("has_heading") else
+                                       "main content, at the top of the page (before the first heading)")
     return results

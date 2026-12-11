@@ -70,8 +70,13 @@ def _street_key(m: re.Match) -> str:
 
 
 def _phone_key(raw: str) -> str | None:
+    """10 digits, or 11 starting with country code 1, or an international +number. Longer digit runs are usually
+    a phone number running into the next number on the page ("434-8446 3020 S Broadway"), so they're skipped."""
     digits = re.sub(r"\D", "", raw or "")
-    return digits[-10:] if len(digits) >= 10 else None
+    if len(digits) == 10 or (len(digits) == 11 and digits[0] == "1") or ((raw or "").strip().startswith("+")
+                                                                          and 10 <= len(digits) <= 15):
+        return digits[-10:]
+    return None
 
 
 def nap_values(pages) -> dict[str, dict[str, list[str]]]:

@@ -53,3 +53,24 @@ def test_findings_get_where_and_element():
     assert img.items[0].evidence["where"].startswith("site header")
     assert ph.items[0].evidence["where"] == 'main content, under "Cleaning your shoes" (section 2)'
     assert meta.items[0].evidence["where"] == "in the page's <head> (not visible on the page)"
+
+
+def test_breadcrumb_needs_a_real_trail_not_a_body_class():
+    from app.crawler.parser import has_breadcrumb_trail
+    from selectolax.lexbor import LexborHTMLParser
+    squarespace = LexborHTMLParser('<html><body class="tweak-product-item-nav-show-breadcrumb-and-pagination"><p>x</p></body></html>')
+    trail = LexborHTMLParser('<body><nav aria-label="Breadcrumb"><a href="/">Home</a> › <a href="/shop">Shop</a> › Shoes</nav></body>')
+    assert not has_breadcrumb_trail(squarespace) and has_breadcrumb_trail(trail)
+
+
+def test_image_link_snippet_shows_the_image():
+    p = PageData(url="https://s.com/", final_url="https://s.com/")
+    parse_page(p, '<html><body><main><h2>VIEW MORE</h2><a href="/workshop"><img src="/w.jpg" alt=""></a></main></body></html>',
+               SiteScope("s.com"))
+    assert p.links[0].loc["snippet"] == '<a href="/workshop"><img src=".../w.jpg" alt=""></a>'
+
+
+def test_run_on_digits_are_not_phone_numbers():
+    from app.modules.m17_geo import _phone_key
+    assert _phone_key("424-434-8446") == "4244348446" and _phone_key("+1 (424) 434-8446") == "4244348446"
+    assert _phone_key("434-8446 3020") is None and _phone_key("34 8446 3020 9") is None

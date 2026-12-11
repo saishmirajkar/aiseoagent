@@ -157,6 +157,25 @@ def _inside(node: LexborNode, tags: tuple[str, ...], roles: tuple[str, ...] = ()
 BREADCRUMB_SELECTORS = ('nav[aria-label*="readcrumb"]', '[class*="breadcrumb"]', '[id*="breadcrumb"]',
                         '[itemtype*="BreadcrumbList"]', '[typeof="BreadcrumbList"]', '[class*="Breadcrumb"]')
 
+_CRUMB_SEP = re.compile(r"[›»>/|]")
+
+
+def has_breadcrumb_trail(tree: LexborHTMLParser) -> bool:
+    """A visible trail: a breadcrumb-named element (not <body>, whose classes often carry theme settings such as
+    Squarespace's "show-breadcrumb") holding two or more links, or links separated by › / > / »."""
+    for sel in BREADCRUMB_SELECTORS:
+        for n in tree.css(sel):
+            if n.tag in ("body", "html", "head", "script", "style", "meta", "link"):
+                continue
+            a = n.attributes or {}
+            if a.get("aria-hidden") == "true" or "hidden" in a:
+                continue
+            links = n.css("a[href]")
+            if len(links) >= 2 or (links and _CRUMB_SEP.search(_clean(n.text(deep=True)) or "")):
+                return True
+    return False
+
+
 # Where an element sits: the site header, a menu, the main content, a sidebar, the footer or a hidden pop-up.
 _HIDDEN, _NAV, _HEADER, _FOOTER, _ASIDE, _MAIN = 1, 2, 4, 8, 16, 32
 
@@ -269,7 +288,7 @@ def where_text(sections: list[dict], needle: str) -> dict | None:
             continue
         for i, t in enumerate(texts):
             if probe in t:
-                return {"region": "main content",
+                return {"region": "main content", "has_heading": bool(sections[i]["heading"]),
                         "section": sections[i]["heading"] or "top of the page, before the first heading",
                         "section_number": i + 1}
     return None
@@ -411,7 +430,7 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
 
     # ------------------------------------------------------------- where things are on the page
     link_locs, img_locs, page.sections = locate_elements(tree)
-    page.has_breadcrumb = any(tree.css_first(sel) is not None for sel in BREADCRUMB_SELECTORS)
+    page.has_breadcrumb = has_breadcrumb_trail(tree)
 
     # ------------------------------------------------------------- links
     page.links = []
@@ -439,7 +458,12 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
         rels = _rel_tokens(a)
         loc = link_locs.get(a.mem_id)
         if loc is not None:
-            loc = {**loc, "snippet": f'<a href="{href[:120]}">{(anchor or "")[:60]}</a>'}
+            inner = (anchor or "")[:60]
+            if img_link or not inner:
+                im = a.css_first("img")
+                if im is not None:
+                    inner = f'<img src=".../{filename_of(_attr(im, "src") or "")[:60]}" alt="{(_attr(im, "alt") or "")[:40]}">'
+            loc = {**loc, "snippet": f'<a href="{href[:120]}">{inner}</a>'}
         page.links.append(LinkRec(target=target, anchor=anchor[:300], internal=scope.is_internal(target),
                                   nofollow="nofollow" in rels, sponsored="sponsored" in rels,
                                   ugc="ugc" in rels, image_link=img_link, loc=loc))
