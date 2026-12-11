@@ -153,6 +153,124 @@ def _inside(node: LexborNode, tags: tuple[str, ...], roles: tuple[str, ...] = ()
     return False
 
 
+
+# Where an element sits: the site header, a menu, the main content, a sidebar, the footer or a hidden pop-up.
+_HIDDEN, _NAV, _HEADER, _FOOTER, _ASIDE, _MAIN = 1, 2, 4, 8, 16, 32
+
+
+def _own_flags(node: LexborNode, inherited: int) -> int:
+    a = node.attributes or {}
+    role, tag, nid = a.get("role"), node.tag, (a.get("id") or "").lower()
+    f = inherited
+    if tag == "dialog" or role == "dialog" or a.get("aria-hidden") == "true" or "hidden" in a:
+        f |= _HIDDEN
+    if tag in ("main", "article") or role == "main":
+        f |= _MAIN
+    in_main = f & _MAIN
+    shopify_group = nid.startswith("shopify-section-sections--") or nid.startswith("shopify-section-")
+    if not in_main and (tag == "header" or role == "banner"
+                        or (shopify_group and ("header" in nid or "announcement" in nid))):
+        f |= _HEADER
+    if not in_main and (tag == "footer" or role == "contentinfo" or (shopify_group and "footer" in nid)):
+        f |= _FOOTER
+    if tag == "nav" or role == "navigation":
+        f |= _NAV
+    if tag == "aside" or role == "complementary":
+        f |= _ASIDE
+    return f
+
+
+def _region(f: int) -> str:
+    if f & _HIDDEN:
+        return "pop-up or hidden element"
+    if f & _FOOTER:
+        return "site footer"
+    if f & _HEADER:
+        return "main menu" if f & _NAV else "site header"
+    if f & _NAV:
+        return "menu"
+    if f & _ASIDE:
+        return "sidebar"
+    return "main content"
+
+
+def locate_elements(tree: LexborHTMLParser) -> tuple[dict[int, dict], dict[int, dict], list[dict]]:
+    """One pass in page order: region, nearest heading above and rough position of every link and image,
+    plus the main content split into sections under their headings (to place text matches later)."""
+    root = tree.body
+    if root is None:
+        return {}, {}, []
+    flags: dict[int, int] = {}
+    last_heading: dict[str, str | None] = {}
+    links: dict[int, dict] = {}
+    imgs: dict[int, dict] = {}
+    sections: list[dict] = [{"heading": None, "text": []}]
+    order: list[tuple[int, dict]] = []
+    n = 0
+    for node in root.traverse(include_text=True):
+        parent = node.parent
+        inherited = flags.get(parent.mem_id, 0) if parent is not None else 0
+        if node.tag == "-text":
+            if not inherited & (_HIDDEN | _NAV | _HEADER | _FOOTER | _ASIDE) and len(sections) <= 80:
+                t = (node.text_content or "").strip()
+                if t and parent is not None and parent.tag not in ("script", "style", "noscript", "template"):
+                    sec = sections[-1]
+                    if sum(len(x) for x in sec["text"]) < 4000:
+                        sec["text"].append(t)
+            continue
+        f = _own_flags(node, inherited)
+        flags[node.mem_id] = f
+        n += 1
+        region = _region(f)
+        tag = node.tag
+        if tag in ("h1", "h2", "h3", "h4") and not f & _HIDDEN:
+            h = _clean(node.text(deep=True))[:120]
+            if h:
+                last_heading[region] = h
+                if region == "main content":
+                    sections.append({"heading": h, "text": []})
+        elif tag == "a" and "href" in (node.attributes or {}):
+            d = {"region": region, "section": last_heading.get(region)}
+            links[node.mem_id] = d
+            order.append((n, d))
+        elif tag == "img":
+            d = {"region": region, "section": last_heading.get(region)}
+            imgs[node.mem_id] = d
+            order.append((n, d))
+    for idx, d in order:  # rough position by document order
+        r = idx / max(n, 1)
+        d["position"] = "near the top of the page" if r < 0.33 else "in the middle of the page" if r < 0.66 \
+            else "near the bottom of the page"
+    secs = [{"heading": s["heading"], "text": " ".join(s["text"])} for s in sections if s["text"]]
+    return links, imgs, secs
+
+
+def _img_loc(loc: dict | None, src: str, img: LexborNode) -> dict | None:
+    if loc is None:
+        return None
+    alt = _attr(img, "alt") if "alt" in (img.attributes or {}) else None
+    alt_part = f' alt="{alt[:60]}"' if alt is not None else " (no alt attribute)"
+    return {**loc, "snippet": f'<img src=".../{filename_of(src)[:80]}"{alt_part}>'}
+
+
+def where_text(sections: list[dict], needle: str) -> dict | None:
+    """The main-content section that contains a piece of text (e.g. placeholder or repeated copy)."""
+    flat = " ".join(needle.split()).lower()
+    if not flat:
+        return None
+    # the snippet may start with a few words of the previous section, so try windows from its middle too
+    probes = [flat[:60], flat[30:90], flat[-40:]]
+    texts = [" ".join(s["text"].split()).lower() for s in sections]
+    for probe in probes:
+        if len(probe) < 12:
+            continue
+        for i, t in enumerate(texts):
+            if probe in t:
+                return {"region": "main content",
+                        "section": sections[i]["heading"] or "top of the page, before the first heading",
+                        "section_number": i + 1}
+    return None
+
 def _main_text(tree: LexborHTMLParser, body: LexborNode) -> str:
     """The page's own text: <main> (or role=main) when it holds real content, otherwise the body without
     the site header, footer, sidebars and menus. Menus, drawers, dialogs and hidden copies are always
@@ -288,6 +406,9 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
                 if k in item and k not in nap:
                     nap[k] = item[k]
 
+    # ------------------------------------------------------------- where things are on the page
+    link_locs, img_locs, page.sections = locate_elements(tree)
+
     # ------------------------------------------------------------- links
     page.links = []
     https_page = url.startswith("https://")
@@ -312,9 +433,12 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
         if not anchor:
             anchor = _clean(_attr(a, "aria-label") or _attr(a, "title"))
         rels = _rel_tokens(a)
+        loc = link_locs.get(a.mem_id)
+        if loc is not None:
+            loc = {**loc, "snippet": f'<a href="{href[:120]}">{(anchor or "")[:60]}</a>'}
         page.links.append(LinkRec(target=target, anchor=anchor[:300], internal=scope.is_internal(target),
                                   nofollow="nofollow" in rels, sponsored="sponsored" in rels,
-                                  ugc="ugc" in rels, image_link=img_link))
+                                  ugc="ugc" in rels, image_link=img_link, loc=loc))
 
     # ------------------------------------------------------------- images
     page.images = []
@@ -355,7 +479,8 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
             filename=filename_of(absrc), width_attr=_int(_attr(img, "width")),
             height_attr=_int(_attr(img, "height")), loading=(_attr(img, "loading") or None),
             position=i, has_srcset=bool(_attr(img, "srcset") or _attr(img, "data-srcset")),
-            modern_source=modern, in_link=in_link, link_text_empty=link_text_empty, in_chrome=in_chrome))
+            modern_source=modern, in_link=in_link, link_text_empty=link_text_empty, in_chrome=in_chrome,
+            loc=_img_loc(img_locs.get(img.mem_id), absrc, img)))
 
     # ------------------------------------------------------------- mixed content & resources
     page.mixed_content = []

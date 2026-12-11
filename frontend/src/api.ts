@@ -53,7 +53,7 @@ export interface Finding {
   score: number | null;
   affected: number;
   total: number | null;
-  items: { url: string | null; evidence: any; generated_fix?: any }[];
+  items: { url: string | null; evidence: any; generated_fix?: any; also_on?: string[] }[];
   items_truncated: number;
   generated_fix: any;
   sources: string[];
@@ -91,6 +91,9 @@ export const CATEGORY_LABELS: Record<string, string> = {
   geo: "AI Search & GEO",
 };
 
+// shown in their own "Where on the page" column
+export const PLACE_KEYS = ["where", "element", "page_type", "priority"];
+
 export function fmtEvidence(v: any, depth = 0): string {
   if (v === null || v === undefined) return "";
   if (Array.isArray(v)) {
@@ -99,6 +102,7 @@ export function fmtEvidence(v: any, depth = 0): string {
   }
   if (typeof v === "object") {
     const parts = Object.entries(v)
+      .filter(([k]) => depth > 0 || !PLACE_KEYS.includes(k))
       .filter(([, x]) => x !== null && x !== "" && !(Array.isArray(x) && x.length === 0))
       .map(([k, x]) => `${k}: ${fmtEvidence(x, depth + 1)}`);
     return depth === 0 ? parts.join("; ") : "{" + parts.join(", ") + "}";

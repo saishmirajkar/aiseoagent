@@ -13,8 +13,11 @@
 {% endif %}{% endfor %}{% endfor %}
 </tbody></table></div>
 {% elif f['items'] %}
-<div class="scroll"><table><thead><tr><th>Page</th><th>Details</th><th>Ready-made fix</th></tr></thead><tbody>
-{% for it in f['items'][:50] %}<tr><td class="url">{{ it.url or '—' }}</td><td>{{ it.evidence|evidence }}</td><td>{% if it.generated_fix %}<pre>{{ it.generated_fix|fix_code }}</pre>{% endif %}</td></tr>{% endfor %}
+<div class="scroll"><table><thead><tr><th>Page</th><th>Where on the page</th><th>Details</th><th>Ready-made fix</th></tr></thead><tbody>
+{% for it in f['items'][:50] %}{% set ev = it.evidence if it.evidence is mapping else {} %}<tr><td class="url">{{ it.url or '—' }}{% if it.also_on %}<div class="muted small">+ {{ it.also_on|length }} more page(s)</div>{% endif %}</td>
+<td>{% if ev.priority %}<span class="pill {{ 'p-FAIL' if ev.priority == 'High' else 'p-WARNING' if ev.priority == 'Medium' else '' }}">{{ ev.priority }}</span> <span class="muted small">{{ ev.page_type }}</span><br>{% endif %}{{ ev.where or '' }}{% if ev.element %}<pre>{{ ev.element }}</pre>{% endif %}
+{% for b in (ev.broken_links or ev.links or []) %}{% if b is mapping and b.where %}<div class="small">• {{ b.link }}: {{ b.where }}{% if b.element %}<pre>{{ b.element }}</pre>{% endif %}</div>{% endif %}{% endfor %}</td>
+<td>{{ it.evidence|evidence }}</td><td>{% if it.generated_fix %}<pre>{{ it.generated_fix|fix_code }}</pre>{% endif %}</td></tr>{% endfor %}
 </tbody></table></div>
 {% endif %}
 {% if f['items'] and (f['items']|length > 50 or f.items_truncated) %}<p class="muted">Showing 50 of {{ f['items']|length + f.items_truncated }}. See the CSV/JSON export for all.</p>{% endif %}

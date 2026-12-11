@@ -227,11 +227,19 @@ function TechDetails({ f }: { f: Finding }) {
       {f.items.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>Page</th><th>Details</th><th>Ready-made fix</th></tr></thead>
+            <thead><tr><th>Page</th><th>Where on the page</th><th>Details</th><th>Ready-made fix</th></tr></thead>
             <tbody>
               {f.items.slice(0, 100).map((it, i) => (
                 <tr key={i}>
-                  <td className="url">{it.url || "—"}</td>
+                  <td className="url">{it.url || "—"}{it.also_on?.length ? <div className="muted small">+ {it.also_on.length} more page(s)</div> : null}</td>
+                  <td className="ev">
+                    {it.evidence?.priority && <><span className={`pill ${it.evidence.priority === "High" ? "p-FAIL" : it.evidence.priority === "Medium" ? "p-WARNING" : ""}`}>{it.evidence.priority}</span> <span className="muted small">{it.evidence.page_type}</span><br /></>}
+                    {it.evidence?.where}
+                    {it.evidence?.element && <pre>{it.evidence.element}</pre>}
+                    {(it.evidence?.broken_links || it.evidence?.links || []).filter((b: any) => b?.where).map((b: any, j: number) => (
+                      <div key={j} className="small">• {b.link}: {b.where}{b.element && <pre>{b.element}</pre>}</div>
+                    ))}
+                  </td>
                   <td className="ev">{fmtEvidence(it.evidence)}</td>
                   <td>{it.generated_fix && <pre>{fixCode(it.generated_fix)}</pre>}</td>
                 </tr>

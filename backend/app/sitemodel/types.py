@@ -14,6 +14,7 @@ class LinkRec:
     sponsored: bool = False
     ugc: bool = False
     image_link: bool = False  # anchor came from <img alt>
+    loc: dict | None = None  # where on the page: region, section (nearest heading), position, snippet
 
 
 @dataclass
@@ -33,6 +34,7 @@ class ImageRec:
     rendered_w: int | None = None
     rendered_h: int | None = None
     above_fold: bool | None = None
+    loc: dict | None = None  # where on the page: region, section (nearest heading), position, snippet
 
 
 @dataclass
@@ -86,6 +88,7 @@ class PageData:
     twitter: dict[str, str] = field(default_factory=dict)
     # body
     headings: list[tuple[int, str]] = field(default_factory=list)
+    sections: list[dict] = field(default_factory=list)  # main-content sections: {heading, text} in page order
     text: str = ""
     word_count: int = 0
     content_hash: str | None = None
@@ -145,6 +148,7 @@ class PageData:
     def to_json(self) -> dict[str, Any]:
         d = asdict(self)
         d.pop("text", None)
+        d.pop("sections", None)
         d["links"] = len(self.links)
         d["images"] = len(self.images)
         return d

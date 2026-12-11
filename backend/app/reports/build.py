@@ -215,7 +215,12 @@ def _fmt(v: Any, depth: int = 0) -> str:
     return str(v)
 
 
+PLACE_KEYS = ("where", "element", "page_type", "priority")
+
+
 def fmt_evidence(v: Any) -> Markup:
+    if isinstance(v, dict):
+        v = {k: x for k, x in v.items() if k not in PLACE_KEYS}  # shown in the "Where on the page" column
     return Markup(escape(_fmt(v)[:1500]))
 
 
