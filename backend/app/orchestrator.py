@@ -19,6 +19,7 @@ from app.modules.registry import all_modules, run_module
 from app.reports.build import build_report_data, missing_summary, render_csv, render_html, render_json, top_fixes
 from app.modules.locate import add_locations
 from app.modules.prioritise import prioritise
+from app.modules.rootcause import find_root_causes
 from app.scoring.scorer import check_score, compute, priority
 from app.sitemodel.persist import apply_page_text_retention, clear_audit_data, save_site_model
 from app.storage.blobs import blob_store
@@ -86,7 +87,7 @@ def _finding_rows(audit_id: int, module: CheckModule, results: list[CheckResult]
             "affected": r.affected, "total": r.total, "items": items[:MAX_ITEMS],
             "items_truncated": max(0, len(items) - MAX_ITEMS), "urls": urls,
             "generated_fix": r.generated_fix, "sources": r.sources, "missing_label": label,
-            "sample": r.sample,
+            "sample": r.sample, "root_cause": r.root_cause,
         })
     return rows
 
@@ -170,6 +171,7 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
         await progress.module(m.key, "running")
         results, status, error, ms = await run_module(m, ctx)
         add_locations(results, site)
+        find_root_causes(results, site)
         prioritise(results, site)
         rows = _finding_rows(audit_id, m, results)
         measured = [r for r in results if r.status.value in ("PASS", "WARNING", "FAIL")]

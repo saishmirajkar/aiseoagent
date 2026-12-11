@@ -716,7 +716,9 @@ def plain_fields(d: dict[str, Any], population: str | None = None) -> dict[str, 
         "plain_title": spec.get("t") or d.get("title"),
         "plain_status": STATUS_WORDS.get(d["status"], d["status"]),
         "plain_icon": STATUS_ICONS.get(d["status"], ""),
-        "plain_found": _found(d, spec, population),
+        "plain_found": _found(d, spec, population) + (f" One cause behind them: {d['root_cause']}."
+                                                      if d.get("root_cause") and d["status"] in ("FAIL", "WARNING")
+                                                      else ""),
         "plain_why": spec.get("why") or d.get("why") or "",
         "plain_do": spec.get("do") or d.get("fix") or "",
         "plain_who": spec.get("who") or agent["who"],

@@ -60,6 +60,7 @@ def _finding_dict(f: Finding) -> dict[str, Any]:
         "priority": f.priority, "score": f.score, "affected": f.affected, "total": f.total,
         "items": f.items, "items_truncated": f.items_truncated, "generated_fix": f.generated_fix,
         "sources": f.sources, "missing_label": f.missing_label, "sample": getattr(f, "sample", None),
+        "root_cause": getattr(f, "root_cause", None),
     }
 
 

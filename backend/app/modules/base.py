@@ -112,6 +112,7 @@ class CheckResult:
     sources: list[str] = field(default_factory=lambda: ["Crawl"])
     impact: Level | None = None  # override spec (e.g. escalate severity)
     sample: dict | None = None  # analysed/eligible when only a subset was checked (AI analysis, page caps)
+    root_cause: str | None = None  # one cause behind many items, fixed once
 
 
 @dataclass
