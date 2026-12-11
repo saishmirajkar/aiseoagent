@@ -73,7 +73,10 @@ def test_all_17_modules_reported(audit_result):
 
 def test_technical_findings(audit_result):
     d, b = audit_result["data"], audit_result["base"]
-    assert f"{b}/missing" in _urls(_f(d, "tech.status_4xx"))
+    # /missing is reported once: under broken internal links, with the page that links to it
+    broken = _f(d, "tech.broken_internal_links")
+    assert f"{b}/missing" in json.dumps(broken["items"]) and f"{b}/missing" not in _urls(_f(d, "tech.status_4xx"))
+    assert "covered by" in (_f(d, "tech.status_4xx")["summary"] or "").lower()
     assert _f(d, "tech.broken_internal_links")["status"] == "FAIL"
     assert f"{b}/" in _urls(_f(d, "tech.broken_internal_links"))
     assert any("dead" in json.dumps(i) for i in _f(d, "tech.broken_external_links")["items"])
@@ -110,6 +113,7 @@ def test_indexing_findings(audit_result):
 
 def test_meta_findings(audit_result):
     d, b = audit_result["data"], audit_result["base"]
+    # /about and /orphan share a title but are different pages (/orphan copies /new-page): still a title problem
     dup = _urls(_f(d, "meta.title_duplicate"))
     assert {f"{b}/about", f"{b}/orphan"} <= dup
     assert f"{b}/team" not in dup  # canonicalised elsewhere: not a duplicate-title problem

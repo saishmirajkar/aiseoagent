@@ -18,6 +18,7 @@ from app.modules.common import MAX_ITEMS
 from app.modules.registry import all_modules, run_module
 from app.reports.build import build_report_data, missing_summary, render_csv, render_html, render_json, top_fixes
 from app.modules.locate import add_locations
+from app.modules.merge import merge_overlaps
 from app.modules.prioritise import prioritise
 from app.modules.rootcause import find_root_causes
 from app.scoring.scorer import check_score, compute, priority
@@ -187,6 +188,20 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
                                  duration_ms=ms, error=error))
         await asyncio.to_thread(_persist)
         await progress.module(m.key, status)
+
+    # each problem once: overlapping checks hand their shared items to the primary check, then re-save them
+    changed = merge_overlaps(ctx.results)
+    if changed:
+        owner = {r.spec.id: m for m in modules for r in ctx.results.get(m.key, [])}
+
+        def _resave(changed=changed) -> None:
+            with session_scope() as db:
+                for r in changed:
+                    row = _finding_rows(audit_id, owner[r.spec.id], [r])[0]
+                    db.execute(update(Finding).where(Finding.audit_id == audit_id, Finding.check_id == r.spec.id)
+                               .values(**{k: v for k, v in row.items() if k not in ("audit_id", "module",
+                                                                                   "module_number", "check_id")}))
+        await asyncio.to_thread(_resave)
 
     await progress.stage("scoring", "Scoring")
     card = compute(modules, ctx.results, settings.scoring.category_weights)
