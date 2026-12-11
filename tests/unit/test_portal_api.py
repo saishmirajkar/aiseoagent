@@ -94,3 +94,9 @@ def test_password_hashing():
     h = hash_password("correct horse")
     assert h.startswith("scrypt$") and "correct horse" not in h
     assert check_password("correct horse", h) and not check_password("wrong", h) and not check_password("x", "garbage")
+
+
+def test_good_examples_are_positive_and_ordered():
+    from app.portal import _good_examples
+    good = [{"check_id": "tech.redirect_loops"}, {"check_id": "tech.https"}, {"check_id": "unknown.check"}]
+    assert _good_examples(good) == ["Secure padlock (HTTPS) on every page", "No addresses that go round in circles"]

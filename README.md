@@ -254,6 +254,35 @@ templates). The AI parts need the AI provider (or manual mode); mechanical fixes
 For development and tests, `FIXER_ALLOW_LOCAL=1` allows `local:/path/to/checkout` instead of GitHub
 (publishing then creates a local branch).
 
+## Client portal (engineers and owners)
+
+There are two roles:
+
+- **Engineer**: the full app. Run check-ups, read the technical findings, use Fix with AI, manage clients.
+  The `ADMIN_PASSWORD` login (leave the e-mail empty) is always an engineer; you can also create
+  engineer accounts.
+- **Owner (client)**: signs in with e-mail and password and sees only the client dashboard for the
+  websites linked to their account. It is read-only: they can't start check-ups, see code, or change
+  anything. If they open any other page they are sent back to their dashboard.
+
+The owner dashboard is built from the site's latest finished check-up and shows, in plain words, the
+health score and its history, the results in three groups (looks good / needs fixing / could be better),
+the top fixes with the status your team set, speed, the searches the site doesn't answer, the AI agent team,
+what we need from the owner, and an updates feed.
+
+As an engineer, open **Clients**:
+
+1. *Add an account* (role Owner): name, e-mail and the website(s) they may see. A password is generated and
+   shown once; send it to the client yourself (it is not e-mailed). You can set a new password later.
+2. Per website: set each top fix to *To do / In progress / Waiting for you / Done* with a short note, post
+   an update or a request for the client, and open the client view to see exactly what they see.
+
+Some updates are posted automatically: when a check-up finishes (with the score change), when Fix with AI
+prepares changes, when a fix is marked done, and when a fix waits for the client.
+
+Set `PORTAL_BRAND` to change the agency name shown on the dashboard (default `783 Labs`). The database tables
+are created automatically when the app starts.
+
 ## Local development
 
 Requirements: Python 3.11+, Node 20+, PostgreSQL 14+, and Chromium for Playwright.

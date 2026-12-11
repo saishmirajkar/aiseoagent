@@ -70,7 +70,7 @@ export default function Clients() {
               <div className="small muted">Websites this owner can see</div>
               <div className="row gap wrapline">
                 {sites.map((s) => (
-                  <label key={s.id} className="row gap small">
+                  <label key={s.id} className="inline small">
                     <input type="checkbox" checked={form.site_ids.includes(s.id)}
                       onChange={() => setForm({ ...form, site_ids: toggleSite(form.site_ids, s.id) })} />{s.domain}
                   </label>
@@ -101,7 +101,7 @@ export default function Clients() {
                     {a.role === "owner" ? (
                       <div className="stack small">
                         {sites.map((s) => (
-                          <label key={s.id} className="row gap">
+                          <label key={s.id} className="inline">
                             <input type="checkbox" checked={a.sites.some((x) => x.id === s.id)}
                               onChange={() => patch(a.id, { site_ids: toggleSite(a.sites.map((x) => x.id), s.id) })} />{s.domain}
                           </label>
@@ -110,11 +110,11 @@ export default function Clients() {
                     ) : <span className="muted small">all</span>}
                   </td>
                   <td className="small">{fmt(a.last_login_at)}</td>
-                  <td className="row gap">
+                  <td><div className="row gap">
                     <button onClick={() => { const pw = prompt(`New password for ${a.email} (8+ characters)`); if (pw) patch(a.id, { password: pw }); }}>Set password</button>
                     <button onClick={() => patch(a.id, { active: !a.active })}>{a.active ? "Disable" : "Enable"}</button>
                     <button onClick={() => remove(a)}>Delete</button>
-                  </td>
+                  </div></td>
                 </tr>
               ))}
               {!accounts.length && <tr><td colSpan={5} className="muted">No accounts yet.</td></tr>}
@@ -168,12 +168,12 @@ function SitePanel({ siteId, onError }: { siteId: number; onError: (m: string) =
       <h3>Top fixes</h3>
       {!dash.ready && <p className="muted small">No completed audit yet.</p>}
       {(dash.top_fixes || []).map((f, i) => (
-        <div key={f.check_id} className="row gap wrapline" style={{ alignItems: "center" }}>
-          <span style={{ minWidth: 24 }}>{i + 1}.</span>
-          <span style={{ flex: "1 1 220px" }}>{f.title}</span>
-          <input style={{ flex: "2 1 240px" }} placeholder="Note for the client (optional)" value={notes[f.check_id] || ""}
+        <div key={f.check_id} className="fixrow">
+          <span>{i + 1}.</span>
+          <span>{f.title}</span>
+          <input placeholder="Note for the client (optional)" value={notes[f.check_id] || ""}
             onChange={(e) => setNotes({ ...notes, [f.check_id]: e.target.value })} />
-          <select value={f.status} onChange={(e) => setStatus(f.check_id, e.target.value)} aria-label={`Status of ${f.title}`}>
+          <select className="auto" value={f.status} onChange={(e) => setStatus(f.check_id, e.target.value)} aria-label={`Status of ${f.title}`}>
             {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
           <button onClick={() => setStatus(f.check_id, f.status)}>Save note</button>
@@ -182,7 +182,7 @@ function SitePanel({ siteId, onError }: { siteId: number; onError: (m: string) =
       <h3>Post an update</h3>
       <form onSubmit={postUpdate} className="stack">
         <div className="row gap wrapline">
-          <select value={upd.kind} onChange={(e) => setUpd({ ...upd, kind: e.target.value })}>
+          <select className="auto" value={upd.kind} onChange={(e) => setUpd({ ...upd, kind: e.target.value })}>
             <option value="note">Update / progress note</option>
             <option value="request">Request: something we need from the client</option>
           </select>

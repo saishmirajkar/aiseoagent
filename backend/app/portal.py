@@ -18,6 +18,35 @@ from app.reports.build import build_report_data
 FIX_STATUSES = {"todo": "To do", "in_progress": "In progress", "waiting": "Waiting for you", "done": "Done"}
 EFFORT_WORDS = {"Low": "Quick fix", "Med": "A few hours to a day", "High": "A few days"}
 OWNER_NEEDS = ("Search Console", "Business Profile", "your", "you ")
+# Passing checks, said as the good news an owner reads ("Looks good, e.g. ..."). Check titles name the problem
+# being looked for, so they can't be shown as-is. Ordered by what an owner cares about most.
+GOOD_WORDS = {
+    "tech.https": "Secure padlock (HTTPS) on every page",
+    "crawl.robots_blocks_important": "Google is allowed into your important pages",
+    "tech.noindex_important": "Your key pages are allowed in Google",
+    "tech.viewport": "Pages set up for phones",
+    "tech.status_5xx": "No server errors",
+    "img.broken": "No broken images",
+    "crawl.sitemap_present": "A sitemap that tells Google your pages",
+    "meta.title_missing": "Every page has a title",
+    "tech.slow_response": "Your server answers quickly",
+    "ai.crawler_access": "AI assistants can read your site",
+    "tech.redirect_loops": "No addresses that go round in circles",
+    "tech.soft_404": "Missing pages are reported properly",
+    "img.alt_missing": "Images are described for Google and screen readers",
+    "content.duplicates": "No copied pages",
+    "geo.eeat_site": "Trust signals: about, contact and policy pages",
+    "schema.syntax": "Business details for Google are written correctly",
+    "tech.canonical_broken": "Main-address tags point to working pages",
+    "tech.mixed_content": "No insecure files on secure pages",
+    "links.deep_pages": "Every page is a few clicks from the homepage",
+    "tech.fetch_errors": "Every page loaded during the check",
+}
+
+
+def _good_examples(good: list[dict[str, Any]], n: int = 4) -> list[str]:
+    passed = {f["check_id"] for f in good}
+    return [w for cid, w in GOOD_WORDS.items() if cid in passed][:n]
 
 
 def latest_audit(db: Session, site_id: int) -> Audit | None:
@@ -121,7 +150,7 @@ def dashboard(db: Session, site_id: int) -> dict[str, Any] | None:
         "coverage": data["plain"].get("coverage_sentence"),
         "areas": [{"key": k, "label": data["category_labels"].get(k, k), "score": c.get("score")}
                   for k, c in (scores.get("categories") or {}).items() if c.get("score") is not None],
-        "results": {"good": {"count": len(good), "examples": [f.get("plain_title") for f in good[:4]]},
+        "results": {"good": {"count": len(good), "examples": _good_examples(good)},
                     "fix": [_item(f) for f in fix], "better": [_item(f) for f in better]},
         "top_fixes": top,
         "speed": _speed(data),

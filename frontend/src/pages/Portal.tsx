@@ -141,7 +141,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
                   <p className="sub">{h?.grade.label}: {h?.grade.sentence}</p>
                   <div className="p-grid c4">
                     <div className="p-card p-tier good"><div className="n">{dash.results.good.count}</div><div className="h">✓ Looks good</div>
-                      <div className="d">Checks your website passes today{dash.results.good.examples.length ? `, e.g. ${dash.results.good.examples.slice(0, 2).join(", ")}` : ""}</div></div>
+                      <div className="d">Checks your website passes today{dash.results.good.examples.length ? `, e.g. ${dash.results.good.examples.slice(0, 2).join("; ")}` : ""}</div></div>
                     <div className="p-card p-tier fix"><div className="n">{dash.results.fix.length}</div><div className="h">⚠ Needs fixing</div>
                       <div className="d">Problems hurting you in Google right now</div></div>
                     <div className="p-card p-tier better"><div className="n">{dash.results.better.length}</div><div className="h">↗ Could be better</div>
