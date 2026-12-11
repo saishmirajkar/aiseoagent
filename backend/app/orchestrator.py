@@ -260,4 +260,26 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
                 progress=final_progress))
             apply_page_text_retention(db, audit.site_id, settings.retention.page_text_audits_per_site)
     await asyncio.to_thread(_complete)
+    await asyncio.to_thread(_post_checkup_update, audit_id, audit.site_id, card.overall)
     return "completed"
+
+
+def _post_checkup_update(audit_id: int, site_id: int, score: float | None) -> None:
+    """Tell the owner a new check-up is in: score and the change since the previous one."""
+    from app.api.portal import add_update
+    with session_scope() as db:
+        prev = db.execute(select(Audit).where(Audit.site_id == site_id, Audit.status == "completed",
+                                              Audit.id != audit_id)
+                          .order_by(Audit.finished_at.desc().nulls_last(), Audit.id.desc()).limit(1)).scalar_one_or_none()
+        before = (prev.scores or {}).get("overall") if prev else None
+        counts = (db.get(Audit, audit_id).summary or {}).get("status_counts", {})
+    if score is None:
+        title = "New website check-up finished"
+    elif before is None:
+        title = f"First website check-up finished: health score {round(score)}/100"
+    else:
+        diff = round(score - before)
+        trend = f"up {diff}" if diff > 0 else f"down {-diff}" if diff < 0 else "unchanged"
+        title = f"New website check-up finished: health score {round(score)}/100 ({trend} since last time)"
+    body = f"{counts.get('FAIL', 0)} things need fixing and {counts.get('WARNING', 0)} could be better."
+    add_update(site_id, "audit", title, body, audit_id, "SEO agents")

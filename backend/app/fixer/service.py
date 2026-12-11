@@ -158,6 +158,12 @@ async def publish_run(run_id: int) -> None:
         if hasattr(repo, "client"):
             await repo.client.close()
         await asyncio.to_thread(_update, run_id, status="published", pr_url=url)
+        from app.api.portal import add_update
+        n = len([i for i in items if i.kind != "manual"])
+        await asyncio.to_thread(add_update, ctx["site_id"], "fix",
+                                f"Fixes prepared for your website: {n} change(s) ready for review",
+                                "Our engineers prepared the changes as a pull request. Nothing goes live until it is "
+                                "reviewed and approved.", ctx["audit"]["id"], "SEO team")
     except Exception as e:
         log.exception("publishing fix run %s failed", run_id)
         await asyncio.to_thread(_update, run_id, status="ready", error=f"Publishing failed: {e}"[:2000])

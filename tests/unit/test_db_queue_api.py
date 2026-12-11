@@ -93,7 +93,8 @@ def client(database_url, monkeypatch):
 def test_auth_required_and_login(client):
     assert client.get("/api/health").json()["ok"] is True
     assert client.get("/api/audits").status_code == 401
-    assert client.get("/api/auth/me").json() == {"authenticated": False, "configured": True}
+    me = client.get("/api/auth/me").json()
+    assert me["authenticated"] is False and me["configured"] is True and me["role"] is None
     assert client.post("/api/auth/login", json={"password": "nope"}).status_code == 401
     assert client.post("/api/auth/login", json={"password": "s3cret"}).status_code == 200
     assert client.get("/api/audits").status_code == 200
