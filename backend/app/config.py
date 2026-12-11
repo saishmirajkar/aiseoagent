@@ -31,6 +31,7 @@ class EnvSettings(BaseSettings):
     session_secret: str | None = None
     session_cookie_secure: bool = False
     import_api_token: str | None = None  # Colab import endpoint (Phase 4)
+    portal_brand: str = "783 Labs"  # agency name shown on the owner dashboard
 
     # Integrations (presence is reported in Settings; values never leave the process)
     anthropic_api_key: str | None = None

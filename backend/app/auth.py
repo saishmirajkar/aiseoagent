@@ -181,7 +181,8 @@ async def logout(request: Request) -> dict:
 async def me(request: Request) -> dict:
     p = current_user(request)
     return {"authenticated": p is not None, "configured": bool(env().admin_password),
-            "role": p.role if p else None, "name": p.name if p else None, "email": p.email if p else None}
+            "role": p.role if p else None, "name": p.name if p else None, "email": p.email if p else None,
+            "brand": env().portal_brand}
 
 
 AuthDep = Depends(require_auth)
