@@ -25,6 +25,29 @@ def competitor_brand(url: str) -> str:
     return dom.split(".")[0]
 
 
+
+def about_this_business(results: list, ctx) -> list:
+    """Keep results that mention the site's domain or the business's line of work, not just the same name."""
+    from app.modules.m01_keywords import kw_tokens
+    site = ctx.site
+    domain = registered(site.facts.host)
+    home = site.homepage
+    vocab = kw_tokens(" ".join(filter(None, [home.title if home else "", home.meta_description if home else "",
+                                             " ".join(t for _, t in (home.headings if home else [])[:8]),
+                                             ctx.inputs.business_type or "", " ".join(ctx.inputs.keywords)])))
+    kmap = ctx.shared.get("keyword_map") or {}
+    for row in list(kmap.values())[:15]:
+        vocab |= kw_tokens(row.get("primary_keyword") or "")
+    vocab -= kw_tokens(ctx.inputs.brand or "") | {"home", "page", "official", "website", "best", "welcome"}
+    out = []
+    for r in results:
+        text = f"{r.title} {r.snippet}"
+        if domain and (domain in r.url or domain in text.lower()):
+            out.append(r)
+        elif len(kw_tokens(text) & vocab) >= 1:
+            out.append(r)
+    return out
+
 class BrandMentions(CheckModule):
     key = "brand_mentions"
     number = 12
@@ -106,6 +129,7 @@ class BrandMentions(CheckModule):
         except SearchError as e:
             return self.not_checked("mentions.reviews", str(e))
         snippets = [r for r in resp.results if brand.lower() in (r.title + r.snippet).lower()]
+        snippets = about_this_business(snippets, ctx)  # drop namesakes (the film La La Land, a Lalaland homestay...)
         if len(snippets) < 2:
             return self.not_checked("mentions.reviews", "Not enough publicly accessible review snippets found")
         data_block = "\n".join(f"- [{registered(host_of(r.url))}] {r.title}: {r.snippet}" for r in snippets[:20])

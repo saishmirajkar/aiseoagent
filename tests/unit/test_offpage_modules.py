@@ -299,13 +299,14 @@ def test_ai_visibility_with_two_engines(monkeypatch):
     assert any(s.startswith("Gemini (gemini-2.5-flash") for s in vis.sources)
 
 
-def test_authority_outside_top_n_is_a_warning(monkeypatch):
+def test_authority_outside_top_n_is_not_a_generic_warning(monkeypatch):
     monkeypatch.setattr(authority, "lookup", lambda doms: {d: {"score": None, "release": "r1",
                                                                "label": "Low authority (outside top 1,000,000)"}
                                                            for d in doms})
     monkeypatch.setattr(m10_backlinks.inlinks, "referring_domains", lambda d: None)
     r = run(BacklinkAnalysis(), ctx(_site()))
-    assert r["bl.authority"].status == Status.WARNING and "outside top" in r["bl.authority"].summary
+    a = r["bl.authority"]
+    assert a.status == Status.NOT_CHECKED and "outside top" in a.reason and "backlink data provider" in a.reason
 
 
 def test_outreach_needs_more_than_one_shared_word_for_multiword_topics(monkeypatch, no_db):
@@ -322,3 +323,26 @@ def test_outreach_needs_more_than_one_shared_word_for_multiword_topics(monkeypat
     r = run(LinkBuilding(), c)
     doms = {i.evidence["domain"] for i in r["out.prospects"].items}
     assert "eprnews.org" in doms and "musicblog.com" not in doms
+
+
+
+def test_competitor_sellers_are_not_outreach_prospects():
+    from app.modules.m11_outreach import is_competitor_seller
+    core = {"private", "label", "leather", "good", "manufacturer"}
+    assert is_competitor_seller("Private Label Leather Goods | True Trident", "We manufacture private label leather goods for brands", core)
+    assert not is_competitor_seller("Top 16 Private Label Leather Goods Manufacturers in 2025", "This guide examines the top 16 manufacturers", core)
+    assert not is_competitor_seller("Leather care tips", "How to look after leather goods", core)
+
+
+def test_reviews_keep_only_this_business():
+    from types import SimpleNamespace
+    from app.modules.m12_mentions import about_this_business
+    s = _site()
+    s.homepage.title = "Private Label Leather Goods Manufacturer | Lalaland"
+    c = ctx(s)
+    c.inputs.brand = "Lalaland"
+    res = [SearchResult("https://tripadvisor.com/x", "Lalaland Tours reviews", "LalaLand was perfect! Our guide Buji"),
+           SearchResult("https://yelp.com/y", "Lalaland - leather goods manufacturer", "Great leather bags, quick samples"),
+           SearchResult("https://maps.example/z", "Lalaland Design", f"Visit {s.facts.host} for details")]
+    kept = [r.url for r in about_this_business(res, c)]
+    assert kept == ["https://yelp.com/y", "https://maps.example/z"]

@@ -179,8 +179,8 @@ def detect_types(page: PageData, site: SiteModel, local: bool) -> list[tuple[str
         out.append(("Article", "article signals (og:type/dates/URL)"))
     if page.embeds:
         out.append(("VideoObject", f"{len(page.embeds)} video embed(s)"))
-    if len([s for s in path.split("/") if s]) >= 2:
-        out.append(("BreadcrumbList", "nested URL path"))
+    if page.has_breadcrumb:  # only where visitors actually see a trail; nested URLs alone don't need one
+        out.append(("BreadcrumbList", "visible breadcrumb trail on the page"))
     return out
 
 

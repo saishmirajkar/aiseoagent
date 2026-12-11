@@ -60,9 +60,11 @@ class BacklinkAnalysis(CheckModule):
         else:
             src = [authority.source_label(auth.get("release"))]
             if auth.get("score") is None:
-                # outside the loaded top-N domains: too few links across the web to earn a score
-                out.append(self.result("bl.authority", Status.WARNING, auth["label"], sources=src, affected=1,
-                                       items=[FindingItem(None, {"domain": site_domain, "authority": auth["label"]})]))
+                # outside the loaded top-N domains: normal for small business sites, so not a finding by itself
+                out.append(self.not_checked(
+                    "bl.authority", f"{auth['label']}: the free Common Crawl ranking only scores the most-linked "
+                                    "domains, which is normal for a small business site and not a problem on its own. "
+                                    "A backlink data provider is needed for a real authority score"))
             else:
                 prev, cur = auth.get("previous_score"), auth["score"]
                 drop = prev is not None and cur <= prev - 5

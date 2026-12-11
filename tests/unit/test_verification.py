@@ -406,3 +406,17 @@ def test_schema_errors_list_type_error_and_fix():
     r = run(SchemaMarkup(), ctx(s))["schema.syntax"]
     e = r.items[0].evidence["errors"][0]
     assert e["schema_type"] == "WebPage" and "Missing @context" in e["error"] and '"@context": "https://schema.org"' in e["fix"]
+
+
+def test_different_addresses_and_phones_are_flagged():
+    from app.modules.m17_geo import nap_problems
+    pages = [page("/", text="Visit us at 3020 South Broadway, Los Angeles, CA 90007. Call 424-434-8446"),
+             page("/development", headings=[(3, "919 SLAUSON AVE. LOS ANGELES, CA 90011")]),
+             page("/contact", text="3020 S Broadway Los Angeles"),
+             page("/about", text="Phone (424) 434-8446")]
+    for p in pages:
+        p.nap = {"text_phones": ["424-434-8446"]} if "8446" in p.text else {}
+    probs = {p["problem"]: p for p in nap_problems(pages)}
+    addr = probs["2 different addresses across the site"]
+    assert addr["values"][0]["value"] == "3020 South Broadway" and addr["values"][0]["pages"] == 2
+    assert not any(k.startswith("2 different phone") for k in probs)  # same number, different formatting

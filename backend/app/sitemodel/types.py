@@ -88,7 +88,8 @@ class PageData:
     twitter: dict[str, str] = field(default_factory=dict)
     # body
     headings: list[tuple[int, str]] = field(default_factory=list)
-    sections: list[dict] = field(default_factory=list)  # main-content sections: {heading, text} in page order
+    sections: list[dict] = field(default_factory=list)
+    has_breadcrumb: bool = False  # a visible breadcrumb trail (nav/ol with breadcrumb class, aria-label or markup)  # main-content sections: {heading, text} in page order
     text: str = ""
     word_count: int = 0
     content_hash: str | None = None

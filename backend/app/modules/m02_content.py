@@ -52,7 +52,12 @@ def syllables(word: str) -> int:
 
 
 PLACEHOLDER = re.compile(r"\blorem ipsum\b|\bdolor sit amet\b|\b(insert|add|enter|type) your (text|content|"
-                         r"heading|title) here\b|\bthis is (a )?(sample|placeholder|dummy) (text|page)\b", re.I)
+                         r"heading|title) here\b|\bthis is (a )?(sample|placeholder|dummy) (text|page)\b|"
+                         # theme demo copy left behind (WordPress, Squarespace, Webflow, Shopify templates)
+                         r"\bjust another wordpress site\b|\bhello world!|\bmauris id enim\b|\bproin gravida nibh\b|"
+                         r"\baenean (commodo|sollicitudin|lacinia)\b|\bsed ut perspiciatis\b|\bduis aute irure\b|"
+                         r"\bnullam (dictum|quis)\b|\bvestibulum ante ipsum\b|\bmachet[ăa] pentru text\b|"
+                         r"\bman from the future\b.{0,40}\brenata zoric\b|\brenata zoric\b", re.I)
 
 
 def flesch(text: str) -> float | None:

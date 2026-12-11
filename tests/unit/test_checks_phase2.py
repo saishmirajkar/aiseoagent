@@ -197,14 +197,14 @@ def test_schema_missing_types_and_generated_jsonld():
               page("/blog/how-to-choose", word_count=600, dates={"datePublished": "2025-01-02"},
                    authors=["Jane Doe"], headings=[(1, "How to choose a widget")], meta_description="Blog desc unique."),
               page("/products/red-widget", headings=[(1, "Red Widget")], text="Red Widget ₹1,499 Add to cart",
-                   images=[img("/i/red.jpg")], meta_description="Product desc unique."),
+                   images=[img("/i/red.jpg")], meta_description="Product desc unique.", has_breadcrumb=True),
               ], sitemap={})
     r = run(SCHEMA, ctx(s))
     miss = r["schema.missing_types"]
     by = {(i.url, i.evidence["missing_type"]): i.generated_fix for i in miss.items}
+    # breadcrumb markup only where a trail is visible (the product page), not on every nested URL
     assert set(by) == {(BASE + "/", "Organization"), (BASE + "/", "WebSite"), (BASE + "/blog/how-to-choose", "Article"),
-                       (BASE + "/blog/how-to-choose", "BreadcrumbList"), (BASE + "/products/red-widget", "Product"),
-                       (BASE + "/products/red-widget", "BreadcrumbList")}
+                       (BASE + "/products/red-widget", "Product"), (BASE + "/products/red-widget", "BreadcrumbList")}
     for fix in by.values():
         assert fix["validated"], fix
         obj = json.loads(fix["code"].split("\n", 1)[1].rsplit("\n", 1)[0])

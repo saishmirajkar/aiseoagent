@@ -154,6 +154,9 @@ def _inside(node: LexborNode, tags: tuple[str, ...], roles: tuple[str, ...] = ()
 
 
 
+BREADCRUMB_SELECTORS = ('nav[aria-label*="readcrumb"]', '[class*="breadcrumb"]', '[id*="breadcrumb"]',
+                        '[itemtype*="BreadcrumbList"]', '[typeof="BreadcrumbList"]', '[class*="Breadcrumb"]')
+
 # Where an element sits: the site header, a menu, the main content, a sidebar, the footer or a hidden pop-up.
 _HIDDEN, _NAV, _HEADER, _FOOTER, _ASIDE, _MAIN = 1, 2, 4, 8, 16, 32
 
@@ -408,6 +411,7 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
 
     # ------------------------------------------------------------- where things are on the page
     link_locs, img_locs, page.sections = locate_elements(tree)
+    page.has_breadcrumb = any(tree.css_first(sel) is not None for sel in BREADCRUMB_SELECTORS)
 
     # ------------------------------------------------------------- links
     page.links = []

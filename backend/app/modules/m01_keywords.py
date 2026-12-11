@@ -351,6 +351,11 @@ class KeywordResearch(CheckModule):
                                                          + kmap.get(p.url, {}).get("secondary_keywords", [])))
                        for p in pages}
             idea_vol = await self._idea_volumes(ctx, [i for i, _ in new[:40]], country, lang)
+            no_demand = 0
+            if idea_vol:  # with real volume data, ideas nobody searches for are noise, not opportunities
+                before = len(new)
+                new = [(i, s) for i, s in new if (idea_vol.get(i.lower()) or 0) > 0] + new[40:]
+                no_demand = before - len(new)
             items = []
             for idea, src in new[:40]:
                 specific = kw_tokens(idea) - seed_words  # what makes the idea different from the seed keyword
@@ -375,7 +380,9 @@ class KeywordResearch(CheckModule):
                                            f"(from {len(ideas)} collected; filtered to the site's own vocabulary"
                                            + (", screened by AI" if screened else
                                               "; not screened by AI, so it may include other markets") + ")"
-                                           + (f"; Autocomplete stopped: {ac_err}" if ac_err else ""),
+                                           + (f"; Autocomplete stopped: {ac_err}" if ac_err else "")
+                                           + (f"; {no_demand} idea(s) dropped: no measurable search volume"
+                                              if no_demand else ""),
                                    items=items, affected=len(new), total=len(ideas),
                                    sources=sorted(set(ideas.values())) + ([screened] if screened else [])))
         return out

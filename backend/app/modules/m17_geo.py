@@ -54,6 +54,68 @@ def extract_fact_claims(pages) -> dict[str, list[dict]]:
     return out
 
 
+
+STREET = re.compile(r"\b(\d{2,6})\s+((?:[nsew]\.?\s+|north\s+|south\s+|east\s+|west\s+)?[a-z0-9]+(?:\s+[a-z0-9]+){0,2}?)\s+"
+                    r"(st|street|ave|avenue|blvd|boulevard|rd|road|dr|drive|way|ln|lane|ct|court|pl|place|pkwy|hwy|"
+                    r"broadway)\b\.?", re.I)
+_DIR = {"n": "north", "s": "south", "e": "east", "w": "west"}
+_SUFFIX = {"st": "street", "ave": "avenue", "blvd": "boulevard", "rd": "road", "dr": "drive", "ln": "lane",
+           "ct": "court", "pl": "place", "pkwy": "parkway", "hwy": "highway"}
+
+
+def _street_key(m: re.Match) -> str:
+    words = [_DIR.get(w.strip(".").lower(), w.strip(".").lower()) for w in m.group(2).split()]
+    suffix = m.group(3).lower()
+    return " ".join([m.group(1), *words, _SUFFIX.get(suffix, suffix)])
+
+
+def _phone_key(raw: str) -> str | None:
+    digits = re.sub(r"\D", "", raw or "")
+    return digits[-10:] if len(digits) >= 10 else None
+
+
+def nap_values(pages) -> dict[str, dict[str, list[str]]]:
+    """Phone numbers and street addresses each page shows (visible text, address blocks, phone links, schema)."""
+    phones: dict[str, list[str]] = {}
+    streets: dict[str, list[str]] = {}
+    for p in pages:
+        nap = p.nap or {}
+        sch = nap.get("schema") or {}
+        raw_phones = list(nap.get("tel_links") or []) + list(nap.get("text_phones") or [])
+        if isinstance(sch.get("telephone"), str):
+            raw_phones.append(sch["telephone"])
+        for raw in raw_phones:
+            k = _phone_key(raw)
+            if k and p.url not in phones.setdefault(k, []):
+                phones[k].append(p.url)
+        addr = sch.get("address")
+        if isinstance(addr, dict):
+            addr = " ".join(str(addr.get(x, "")) for x in ("streetAddress", "addressLocality", "postalCode"))
+        text = " ".join(filter(None, [nap.get("address_element"), addr if isinstance(addr, str) else None,
+                                      " ".join(t for _, t in p.headings), (p.text or "")[:20000]]))
+        for m in STREET.finditer(text):
+            k = _street_key(m)
+            if p.url not in streets.setdefault(k, []):
+                streets[k].append(p.url)
+    return {"phone": phones, "address": streets}
+
+
+def nap_problems(pages) -> list[dict]:
+    """Different phone numbers or street addresses across the business's own pages."""
+    out = []
+    for fact, values in nap_values(pages).items():
+        if len(values) < 2:
+            continue
+        shown = sorted(values.items(), key=lambda kv: -len(kv[1]))
+        fmt = (lambda k: f"({k[:3]}) {k[3:6]}-{k[6:]}") if fact == "phone" else (lambda k: k.title())
+        plural = {"phone": "phone numbers", "address": "addresses"}[fact]
+        out.append({"url": shown[0][1][0], "problem": f"{len(values)} different {plural} across the site",
+                    "values": [{"value": fmt(k), "pages": len(u), "example_pages": u[:3]} for k, u in shown[:5]],
+                    "fix": (f"Use one {fact} everywhere (pages, footer, structured data and directory listings); "
+                            + ("if one is a fax or a second line, label it clearly." if fact == "phone"
+                               else "if you have several locations, give each its own location page."))})
+    return out
+
 def _ctx(text: str, m: re.Match) -> str:
     return " ".join(text[max(0, m.start() - 40): m.end() + 30].split())
 
@@ -225,9 +287,11 @@ class GeoContent(CheckModule):
         own = [p for p in ctx.site.html_pages()
                if not (ARTICLE_PATH.search(urlsplit(p.url).path) or is_article(p))]
         claims = extract_fact_claims(own)
-        if not claims["founded"] and not claims["experience"]:
-            return self.not_applicable("geo.fact_consistency", "No founding year or years-of-experience claims found")
-        problems = fact_problems(claims, datetime.now(timezone.utc).year)
+        nap = nap_problems(own)
+        if not claims["founded"] and not claims["experience"] and not nap:
+            return self.not_applicable("geo.fact_consistency", "No founding year or years-of-experience claims found, "
+                                                               "and contact details agree")
+        problems = fact_problems(claims, datetime.now(timezone.utc).year) + nap
         items = [FindingItem(pr["url"], {k: v for k, v in pr.items() if k != "url"}) for pr in problems]
         if not items:
             return self.result("geo.fact_consistency", Status.PASS,

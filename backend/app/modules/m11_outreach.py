@@ -53,6 +53,23 @@ def public_emails(html_text: str, mailtos: list[str], domain: str) -> list[str]:
     return (same or found)[:3]
 
 
+
+SELLER = re.compile(r"\b(manufacturers?|suppliers?|wholesale|wholesaler|factory|factories|distributors?|"
+                    r"we (make|manufacture|produce|supply|offer)|our (products|factory|services)|shop now|buy now|"
+                    r"request a quote|get a quote|oem|odm)\b", re.I)
+LISTING = re.compile(r"\b(top|best)\s+\d+|\b\d+\s+(best|top|leading|verified|reliable)\b|\blist of\b|\bdirectory\b|"
+                     r"\bcompared\b|\bvs\.?\b|\breview(s|ed)?\b|\bguide\b|\bhow to\b|\bexplained\b|\bnews\b",
+                     re.I)
+
+
+def is_competitor_seller(title: str, snippet: str, core_words: set[str]) -> bool:
+    """A page by a business selling the same products (a rival), as opposed to a list, guide or news piece."""
+    text = f"{title} {snippet}"
+    if LISTING.search(title or ""):
+        return False
+    from app.modules.m01_keywords import kw_tokens
+    return bool(SELLER.search(text)) and len(kw_tokens(text) & core_words) >= 2
+
 class LinkBuilding(CheckModule):
     key = "outreach"
     number = 11
@@ -101,6 +118,8 @@ class LinkBuilding(CheckModule):
                 return
             rel_words = kw_tokens(f"{title} {snippet}")
             relevance = len(rel_words & topic_words) / max(1, min(len(topic_words), 6))
+            if kind == "resource" and is_competitor_seller(title, snippet, core_words):
+                return  # another business selling the same thing won't link to a rival (lists of suppliers do)
             if kind in ("guest_post", "resource"):
                 if not relevance:
                     return  # search results that share no topic words with the site are noise (e.g. generic news blogs)
