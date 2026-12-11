@@ -420,3 +420,9 @@ def test_different_addresses_and_phones_are_flagged():
     addr = probs["2 different addresses across the site"]
     assert addr["values"][0]["value"] == "3020 South Broadway" and addr["values"][0]["pages"] == 2
     assert not any(k.startswith("2 different phone") for k in probs)  # same number, different formatting
+
+
+def test_year_before_street_number_is_not_an_address():
+    from app.modules.m17_geo import STREET, _street_key
+    keys = [_street_key(m) for m in STREET.finditer("© 2021 3020 South Broadway, Los Angeles. Also 713 E 32nd St.")]
+    assert keys == ["3020 south broadway", "713 east 32nd street"]

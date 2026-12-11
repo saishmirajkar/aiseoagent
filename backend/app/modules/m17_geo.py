@@ -55,7 +55,9 @@ def extract_fact_claims(pages) -> dict[str, list[dict]]:
 
 
 
-STREET = re.compile(r"\b(\d{2,6})\s+((?:[nsew]\.?\s+|north\s+|south\s+|east\s+|west\s+)?[a-z0-9]+(?:\s+[a-z0-9]+){0,2}?)\s+"
+# street number + 1-3 name words starting with a letter or an ordinal ("2021 3020 S Broadway": 2021 isn't a street)
+STREET = re.compile(r"(?<!\d)\b(\d{2,6})\s+((?:[nsew]\.?\s+|north\s+|south\s+|east\s+|west\s+)?"
+                    r"(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))(?:\s+(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))){0,2}?)\s+"
                     r"(st|street|ave|avenue|blvd|boulevard|rd|road|dr|drive|way|ln|lane|ct|court|pl|place|pkwy|hwy|"
                     r"broadway)\b\.?", re.I)
 _DIR = {"n": "north", "s": "south", "e": "east", "w": "west"}
