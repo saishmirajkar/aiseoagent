@@ -119,3 +119,46 @@ def merge_overlaps(results: dict[str, list[CheckResult]]) -> list[CheckResult]:
                                         "alt texts are attached there as ready-made fixes")
             changed.append(gen)
     return changed
+
+
+# Checks that matter little on their own: shown as low-priority notes, unless there is evidence of harm.
+LOW_VALUE = {
+    "img.missing_dimensions": "Low priority unless layouts shift; no layout shift was measured",
+    "img.lazy_missing": "Low priority: browsers and most themes handle this reasonably",
+    "img.filename": "Low priority: file names are a minor image-search signal",
+    "img.legacy_format": "Low priority: worth doing when images are next re-exported",
+    "meta.description_length": "Low priority: Google often rewrites descriptions anyway",
+    "content.readability": "Low priority: technical or B2B audiences read harder text",
+    "content.heading_order": "Low priority: an accessibility nicety rather than a ranking factor",
+}
+
+
+def reduce_noise(results: dict[str, list[CheckResult]]) -> list[CheckResult]:
+    """Downgrade low-value checks to low-impact notes; keep image dimensions when layout shift was measured."""
+    from app.modules.base import Level
+    by = _index(results)
+    cls_pages = set()
+    for cid in ("perf.cls", "perf.field_cwv"):
+        r = by.get(cid)
+        if _active(r):
+            for i in r.items:
+                ev = _ev(i)
+                if cid == "perf.cls" or "needs improvement" in str(ev.get("CLS", "")) or "poor" in str(ev.get("CLS", "")):
+                    cls_pages.add(i.url)
+    changed = []
+    for cid, note in LOW_VALUE.items():
+        r = by.get(cid)
+        if not _active(r):
+            continue
+        if cid == "img.missing_dimensions" and cls_pages:
+            hit = [i for i in r.items if i.url in cls_pages or any(u in cls_pages for u in (i.also_on or []))]
+            if hit:
+                r.summary = (f"{r.summary} — layout shift was measured on {len(cls_pages)} tested page(s); "
+                             "set width and height on these images first")
+                r.items = hit + [i for i in r.items if i not in hit]
+                changed.append(r)
+                continue
+        r.status, r.impact = Status.WARNING, Level.LOW
+        r.summary = f"{note}. {r.summary}" if r.summary else note
+        changed.append(r)
+    return changed

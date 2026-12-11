@@ -18,7 +18,7 @@ from app.modules.common import MAX_ITEMS
 from app.modules.registry import all_modules, run_module
 from app.reports.build import build_report_data, missing_summary, render_csv, render_html, render_json, top_fixes
 from app.modules.locate import add_locations
-from app.modules.merge import merge_overlaps
+from app.modules.merge import merge_overlaps, reduce_noise
 from app.modules.prioritise import prioritise
 from app.modules.rootcause import find_root_causes
 from app.scoring.scorer import check_score, compute, priority
@@ -191,6 +191,7 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
 
     # each problem once: overlapping checks hand their shared items to the primary check, then re-save them
     changed = merge_overlaps(ctx.results)
+    changed += [r for r in reduce_noise(ctx.results) if r not in changed]
     if changed:
         owner = {r.spec.id: m for m in modules for r in ctx.results.get(m.key, [])}
 

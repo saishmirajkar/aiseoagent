@@ -47,3 +47,18 @@ def test_alt_drafts_become_the_fix_on_missing_alt():
 def test_nothing_changes_without_overlap():
     titles = _r("meta.title_duplicate", [FindingItem(B + "/c", {})])
     assert merge_overlaps({"meta": [titles]}) == [] and titles.status == Status.WARNING
+
+
+def test_low_value_checks_become_notes_unless_layout_shift_measured():
+    from app.modules.base import Level
+    from app.modules.merge import reduce_noise
+    dims = _r("img.missing_dimensions", [FindingItem(B + "/", {"src": B + "/a.jpg"})], pop="images")
+    desc = _r("meta.description_length", [FindingItem(B + "/x", {"chars": 200})])
+    desc.status = Status.FAIL
+    reduce_noise({"images": [dims], "meta": [desc]})
+    assert dims.impact == Level.LOW and dims.summary.startswith("Low priority unless layouts shift")
+    assert desc.status == Status.WARNING and desc.impact == Level.LOW
+    dims2 = _r("img.missing_dimensions", [FindingItem(B + "/", {"src": B + "/a.jpg"})], pop="images")
+    cls = _r("perf.cls", [FindingItem(B + "/", {"device": "mobile", "value": "0.28"})])
+    reduce_noise({"images": [dims2], "performance": [cls]})
+    assert dims2.impact is None and "layout shift was measured" in dims2.summary
