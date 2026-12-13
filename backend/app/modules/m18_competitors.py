@@ -212,6 +212,14 @@ class CompetitorInsights(CheckModule):
             if d != you and page is None:
                 row["note"] = "homepage could not be fetched"
             rows.append(row)
+        measured = [k for k in ("authority", "est_monthly_visits_from_google", "keywords_ranked", "speed_score_mobile",
+                                "google_reviews", "homepage_words")
+                    if isinstance(rows[0].get(k), (int, float))
+                    and any(isinstance(r.get(k), (int, float)) for r in rows[1:])]
+        if not measured:
+            return self.not_checked("comp.compare", "Couldn't get comparable data for the competitors (their "
+                                                    "homepages couldn't be fetched and no authority, traffic or "
+                                                    "review data was available)")
         behind = self._behind(rows)
         items = [FindingItem(None, {k: v for k, v in r.items() if v is not None}) for r in rows]
         sources = ["Crawl (homepages)"]

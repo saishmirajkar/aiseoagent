@@ -18,7 +18,7 @@ from app.modules.base import (
 )
 from app.modules.local_common import NOT_LOCAL, is_local, site_nap, snapshot
 from app.modules.m10_backlinks import NO_SEARCH
-from app.modules.m17_geo import _phone_key
+from app.modules.m17_geo import STREET, _phone_key, _street_key
 from app.providers.search import SearchError
 
 H, M, L = Level.HIGH, Level.MED, Level.LOW
@@ -134,7 +134,7 @@ class LocalSEO(CheckModule):
         maps_link = any(MAP_HOST.search(l.target) for p in key_pages for l in p.links if not l.internal)
         if not maps_link and not any(p.map_embeds for p in key_pages):
             missing.append({"label": "map link", "signal": "Link to your Google Maps listing or an embedded map",
-                            "fix": "Add a 'Get directions' link to the listing"
+                            "fix": "Add a 'Get directions' link to your Google Maps listing"
                                    + (f" ({snap.listing.maps_url})" if snap.listing and snap.listing.maps_url else "")
                                    + " or embed the map on the contact page."})
         city = (snap.listing.city if snap.listing else None) or nap.city
@@ -176,16 +176,26 @@ class LocalSEO(CheckModule):
             if not hit:
                 missing.append(d)
                 continue
-            phones = {k for m in PHONE_RE.finditer(hit.snippet or "") if (k := _phone_key(m.group(0)))}
-            other = sorted(phones - site_phones) if site_phones else []
+            text = f"{hit.title} {hit.snippet or ''}"
+            phones = {k for m in PHONE_RE.finditer(text) if (k := _phone_key(m.group(0)))}
+            streets = {_street_key(m): m.group(0) for m in STREET.finditer(text)}
             row = {"directory": d, "listing": hit.url, "title": hit.title}
-            if other and not (phones & site_phones):
-                row["phone_shown"] = [f"({k[:3]}) {k[3:6]}-{k[6:]}" for k in other]
-                row["fix"] = "Update this listing to the phone number on your website."
+            problems = []
+            if site_phones and phones and not (phones & site_phones):
+                row["phone_shown"] = [f"({k[:3]}) {k[3:6]}-{k[6:]}" for k in sorted(phones)]
+                problems.append("different phone number")
+            if nap.streets and streets and not (set(streets) & set(nap.streets)):
+                row["address_shown"] = sorted(streets.values())
+                row["website_shows"] = [k.title() for k, _ in sorted(nap.streets.items(), key=lambda kv: -len(kv[1]))[:2]]
+                problems.append("different address")
+            if problems:
+                row["problem"] = " and ".join(problems)
+                row["fix"] = ("Update this listing to the " + " and ".join(p.split(" ", 1)[1] for p in problems)
+                              + " on your website (or correct the website if the listing is right).")
                 wrong.append(row)
             else:
                 found.append(row)
-        items = ([FindingItem(r["listing"], {**r, "problem": "different phone number"}) for r in wrong]
+        items = ([FindingItem(r["listing"], r) for r in wrong]
                  + [FindingItem(None, {"directory": d, "problem": "no listing found",
                                        "fix": f"Create a listing on {d} with the same name, address and phone as "
                                               f"your website."}) for d in missing]
@@ -198,8 +208,9 @@ class LocalSEO(CheckModule):
         else:
             status = Status.PASS if not missing else Status.WARNING
         summary = (f"Listed on {len(found) + len(wrong)} of {n} main directories"
-                   + (f"; {len(wrong)} show a different phone number" if wrong else "")
+                   + (f"; {len(wrong)} show a different phone number or address" if wrong else "")
                    + (f"; not found on {', '.join(missing)}" if missing else ""))
         return CheckResult(spec=self.spec("local.citations"), status=status, summary=summary, items=items,
                            affected=len(missing) + len(wrong), total=n,
-                           sources=["Brave Search (directory pages found by name; phone read from the result snippet)"])
+                           sources=["Brave Search (directory pages found by name; phone and address read from the "
+                                    "result snippet)"])

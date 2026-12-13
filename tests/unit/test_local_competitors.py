@@ -259,6 +259,7 @@ def test_local_map_rank_on_site_and_citations():
     assert cit.status == Status.FAIL
     wrong = [i.evidence for i in cit.items if i.evidence["problem"] == "different phone number"]
     assert wrong[0]["directory"] == "bbb.org" and wrong[0]["phone_shown"] == ["(555) 444-9999"]
+    assert wrong[0]["problem"] == "different phone number"
     assert len(c.search.queries) == len(directories_for("US"))
 
 
@@ -386,3 +387,25 @@ def test_google_review_themes_cover_snippet_sentiment():
     snippets = CheckResult(spec=spec("mentions.reviews"), status=Status.WARNING, summary="mixed")
     changed = merge_overlaps({"reviews": [themes], "brand_mentions": [snippets]})
     assert snippets in changed and snippets.status == Status.NOT_APPLICABLE and "Google reviews" in snippets.reason
+
+
+def test_citation_with_a_different_street_address_is_flagged():
+    c = _ctx(_site(), FakeLocal(_me()))
+    c.search = FakeSearch(lambda q: [SearchResult(
+        url="https://www.mapquest.com/us/illinois/acme-plumbing-1", title="Acme Plumbing, 713 E 32nd St, Springfield",
+        snippet="Acme Plumbing in Springfield")] if "mapquest" in q else [])
+    cit = run(LocalSEO(), c)["local.citations"]
+    bad = [i.evidence for i in cit.items if i.evidence.get("problem") == "different address"]
+    assert cit.status == Status.FAIL and bad[0]["address_shown"] == ["713 E 32nd St"]
+    assert bad[0]["website_shows"] == ["12 Main Street"]
+
+
+def test_compare_without_competitor_data_is_not_a_pass(monkeypatch):
+    monkeypatch.setattr(authority, "lookup", lambda doms: {})
+
+    async def fake_homes(self, ctx, comps):
+        return {}
+    monkeypatch.setattr(CompetitorInsights, "_homepages", fake_homes)
+    c = _ctx(site([page("/")]), None, competitors=["https://rival1.com/"])
+    r = run(CompetitorInsights(), c)
+    assert r["comp.compare"].status == Status.NOT_CHECKED
