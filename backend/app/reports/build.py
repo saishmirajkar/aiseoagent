@@ -229,7 +229,7 @@ def fix_code(fix: Any) -> str:
     if not fix:
         return ""
     if isinstance(fix, dict):
-        for k in ("code", "content"):
+        for k in ("code", "content", "text"):
             if fix.get(k):
                 return str(fix[k])
         if fix.get("type") == "redirect_rule":

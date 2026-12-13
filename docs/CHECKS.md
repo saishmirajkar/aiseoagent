@@ -166,15 +166,33 @@ Generated from the module registry (`scripts/gen_checks_doc.py`). Statuses: PASS
 
 ## 13. Google Business Profile (Local)
 
-_Not built yet; planned for build phase 5. Reported as NOT_CHECKED._
+| Check ID | Check | Impact | Effort | Fix |
+|---|---|---|---|---|
+| `gbp.listing` | Google Business Profile listing | High | Low | Create or claim the listing at business.google.com and verify it. |
+| `gbp.claimed` | Listing claimed by the owner | High | Low | Claim it at business.google.com (search for the business, then 'Own this business?'). |
+| `gbp.website` | Listing links to your website | High | Low | Edit the listing's website field to your homepage (or the location page for this branch). |
+| `gbp.nap_match` | Listing phone and address match the website | High | Low | Make the phone number and address identical on the listing, the website and its structured data. |
+| `gbp.categories` | Listing categories | Med | Low | Set the most specific primary category, and add secondary ones that describe your other services. |
+| `gbp.hours` | Opening hours on the listing | Med | Low | Add regular hours, and special hours for holidays. |
+| `gbp.photos` | Photos on the listing | Med | Med | Add at least 10 real photos: outside (so people recognise it), inside, team, products and work. |
+| `gbp.description` | Business description on the listing | Low | Low | Add a 600-750 character description (a draft based on your website is included). |
 
-## 14. Citations & NAP (Local)
+## 14. Local SEO & Directory Listings (Local)
 
-_Not built yet; planned for build phase 5. Reported as NOT_CHECKED._
+| Check ID | Check | Impact | Effort | Fix |
+|---|---|---|---|---|
+| `local.map_rank` | Position on Google Maps for your main searches | High | High | Strengthen the listing (categories, reviews, photos), match it to the website, and build local links and directory listings. |
+| `local.on_site` | Local signals on your website | Med | Low | Add the missing items to the footer or contact page. |
+| `local.citations` | Directory listings | Med | Med | Create the missing listings with the same name, address and phone as your website. |
 
-## 15. Review Management (Local)
+## 15. Google Reviews (Local)
 
-_Not built yet; planned for build phase 5. Reported as NOT_CHECKED._
+| Check ID | Check | Impact | Effort | Fix |
+|---|---|---|---|---|
+| `reviews.standing` | Rating and number of reviews vs nearby competitors | High | High | Ask every happy customer for a review (a short link or QR code after each job works best). |
+| `reviews.recency` | Recent reviews | Med | Med | Make asking for a review part of every completed job or order. |
+| `reviews.replies` | Replies to reviews | Med | Low | Reply to every review, starting with unanswered low ratings (drafts included). |
+| `reviews.themes` | What customers say | Med | Med | Fix the recurring complaints, and use the praised points in your page copy and listing. |
 
 ## 16. AI Search Visibility (AI Search & GEO)
 
@@ -195,3 +213,11 @@ _Not built yet; planned for build phase 5. Reported as NOT_CHECKED._
 | `geo.authorship` | Author bylines and dates on articles | Med | Low | Show author name (linked to a bio) and published/updated dates on every article. |
 | `geo.eeat_site` | Site trust signals (about, contact, policies, profiles) | Med | Low | Add the missing pages/signals listed in the evidence. |
 | `geo.fact_consistency` | Consistent business facts across pages | Med | Low | Use one founding year and one experience figure everywhere. If a number is an animated counter, put the final value in the HTML (crawlers read the starting value). |
+
+## 18. Competitor Insights (Off-page)
+
+| Check ID | Check | Impact | Effort | Fix |
+|---|---|---|---|---|
+| `comp.serp_share` | Share of Google's first page | Med | High | Study the pages that outrank you for each search and cover the topic better on yours. |
+| `comp.compare` | You vs your top competitors | Med | High | Close the biggest gaps first; the comparison lists where you're behind. |
+| `comp.keyword_gap` | Searches competitors win that you don't | High | High | Create or extend pages for the biggest searches on the list. |

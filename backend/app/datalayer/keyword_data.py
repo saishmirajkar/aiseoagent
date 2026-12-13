@@ -52,7 +52,7 @@ class DataForSEO:
             raise DataUnavailable("DataForSEO credentials not configured (DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD)")
         self.transport = transport
 
-    async def _post(self, path: str, task: dict) -> list[dict]:
+    async def _post(self, path: str, task: dict, ttl: timedelta = timedelta(days=30)) -> list[dict]:
         key = cache.cache_key("dfs-v1", path, task)
         hit = await asyncio.to_thread(cache.get, "dataforseo", key)
         if hit is not None:
@@ -70,7 +70,7 @@ class DataForSEO:
             msg = (tasks[0].get("status_message") if tasks else body.get("status_message")) or "unknown error"
             raise DataUnavailable(f"DataForSEO: {msg}")
         result = tasks[0].get("result") or []
-        await asyncio.to_thread(cache.put, "dataforseo", key, result, timedelta(days=30))
+        await asyncio.to_thread(cache.put, "dataforseo", key, result, ttl)
         return result
 
     async def search_volume(self, keywords: list[str], country: str | None, lang: str | None) -> dict[str, dict]:

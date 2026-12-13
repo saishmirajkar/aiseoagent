@@ -14,7 +14,8 @@ sends or changes anything on the audited site or anywhere else.
 | 2 | Performance (PageSpeed), Schema detection/validation/generation, Internal Linking | **Built** |
 | 3 | LLM layer: keywords, intent, content gaps, rewrites, alt text, GEO content | **Built** (live test pending the API key) |
 | 4 | Own data layer (keyword engine, Common Crawl authority, backlink discovery, Colab import), modules 10, 11, 12, 16 | **Built** (Brave-dependent parts tested with recorded responses until the key works) |
-| 5 | Local SEO (13–15), dashboard polish, PDF export, audit comparison, deployment hardening | Planned |
+| 5 | Local SEO: Google Business Profile (13), Local SEO & directory listings (14), Google reviews (15); Competitor insights (18); client portal | **Built** (Maps and DataForSEO parts tested with recorded responses until the keys are added) |
+| 6 | PDF export, audit comparison, deployment hardening | Planned |
 
 Modules that are not built yet still appear in every report as **NOT_CHECKED** ("planned for
 build phase N"), so the coverage percentage always shows how much of the audit was actually measured.
@@ -254,6 +255,36 @@ templates). The AI parts need the AI provider (or manual mode); mechanical fixes
 For development and tests, `FIXER_ALLOW_LOCAL=1` allows `local:/path/to/checkout` instead of GitHub
 (publishing then creates a local branch).
 
+## Local SEO and competitor agents
+
+Four agents for local businesses and competitive analysis. The local agents only run when the business looks
+local (a street address or phone number on the site or in the audit form); for online-only businesses they
+report N/A.
+
+| Agent | Module | What it checks |
+|---|---|---|
+| Google Maps Agent | 13 `gbp` | Finds the business's Google Business Profile (by name and address, confirmed by website or phone), then checks it is open and claimed, links to the site, shows the same phone and address as the site, uses the categories businesses ranking nearby use, and has hours, photos and a description (an AI draft is attached when it's missing). |
+| Local Search Agent | 14 `local_seo` | Position on Google Maps for the main searches, searched from the business's own location, with the top 3 shown; local signals on the site (address, tap-to-call link, map link or embed, town name on the homepage); listings on the main directories for the country (Yelp, BBB, Yellow Pages…; Justdial and IndiaMART for India; Yell for the UK) and directories showing a different phone number. |
+| Reviews Agent | 15 `reviews` | Rating and review count against nearby competitors, newest review and reviews in the last 90 days, reply rate with AI draft replies for unanswered low ratings (to edit and post yourself), and recurring praise and complaints. When it runs, the Reputation Agent's snippet-based review sentiment is marked as covered. |
+| Competitor Agent | 18 `competitors` | Share of Google's first page for the main searches (who appears, how often, at what position), a side-by-side comparison with the top 3 competitors (named in the audit form, else found in the results; marketplaces and directories are skipped) on authority, estimated Google traffic, keywords ranked, mobile speed, Google reviews and homepage content, and the keyword gap: searches competitors reach the top 10 for that the site doesn't rank for, with monthly volumes. |
+
+Data sources (whichever is configured; each finding names its source):
+
+* **DataForSEO** (`DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`, the same account used for keyword data):
+  Business Data API (listing, claimed status, owner description, photo count), Google Maps results
+  (exact Maps positions), Google Reviews (newest reviews with owner replies), Google organic results and
+  DataForSEO Labs (competitors, traffic estimates, keyword gap). Roughly 10–15 US cents per audit.
+* **Google Places API (New)** (`GOOGLE_PLACES_API_KEY`), used for the Maps parts when DataForSEO isn't set:
+  listing details, a location-biased search (close to, but not exactly, the Maps order) and up to 5 reviews.
+  It can't tell whether a listing is claimed, read the owner's description or see replies; those checks say
+  so. Google's monthly free usage covers normal use. In Google Cloud, enable *Places API (New)* and create a
+  key restricted to it.
+* **Brave Search** (`BRAVE_API_KEY`): directory listings, and the first-page share when DataForSEO isn't set
+  (labelled as Brave results, which are similar to Google's but not the same). Uses about 6–12 queries per
+  audit from the per-audit budget.
+
+Maps and listing data are cached for 3 days, competitor estimates for 14 days.
+
 ## Client portal (engineers and owners)
 
 There are two roles:
@@ -368,8 +399,9 @@ Notes:
 | `IMPORT_API_TOKEN` | Colab inlinks import | Any long random string; paste the same value into the notebook. |
 | `GCP_SERVICE_ACCOUNT_JSON`, `GCP_PROJECT`, `GCP_LOCATION` | Gemini via Vertex AI, optional (second engine in the AI-visibility test; model and prices in Settings → AI; $10/month cap) | Google Cloud Console → enable *Vertex AI API* → IAM → service account with role *Vertex AI User* → Keys → JSON. Paste the whole JSON as the secret. |
 | `GSC_SERVICE_ACCOUNT_JSON`, `GSC_PROPERTY` | Search Console clicks, impressions and positions in the keyword table, optional | Google Cloud Console → enable *Google Search Console API* → IAM → service account → Keys → JSON; paste the whole JSON. In Search Console → Settings → Users and permissions, add the service-account e-mail (Restricted is enough). The property is found automatically; set `GSC_PROPERTY` (e.g. `sc-domain:example.com`) only if it isn't. |
-| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Search volume, keyword difficulty and search intent, optional | app.dataforseo.com → API Access (the API login and password, not your account password). Pay-as-you-go; a full audit uses a few cents. |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Search volume, keyword difficulty and search intent; Google Maps listing, rankings and reviews; competitor data. Optional | app.dataforseo.com → API Access (the API login and password, not your account password). Pay-as-you-go; a full audit uses a few cents. |
 | `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SECRET`, `GOOGLE_ADS_REFRESH_TOKEN`, `GOOGLE_ADS_CUSTOMER_ID` | Keyword Planner volumes, optional | Google Ads manager account → API Center → developer token (*Basic access* is required for real data) + an OAuth client and refresh token. |
+| `GOOGLE_PLACES_API_KEY` | Google Maps listing, local rankings and reviews when DataForSEO isn't set, optional | Google Cloud Console → enable *Places API (New)* → Credentials → API key (restrict it to that API). |
 | `GBP_SERVICE_ACCOUNT_JSON` | Google Business Profile, optional | Request Business Profile API access from Google, then use an account that manages the profile. |
 
 Optional settings: `CRAWLER_CONTACT_URL` (added to the User-Agent), `PLAYWRIGHT_CHROMIUM_PATH`,

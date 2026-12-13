@@ -47,6 +47,7 @@ class EnvSettings(BaseSettings):
     dataforseo_login: str | None = None  # keyword volume, difficulty and intent
     dataforseo_password: str | None = None
     gbp_service_account_json: str | None = None
+    google_places_api_key: str | None = None  # Google Maps listing, local rankings and reviews (Places API (New))
     gcp_service_account_json: str | None = None  # Vertex AI (Gemini)
     gcp_project: str | None = None
     gcp_location: str = "us-central1"
@@ -90,6 +91,7 @@ class EnvSettings(BaseSettings):
             "search_console": bool(self.gsc_service_account_json),
             "dataforseo": bool(self.dataforseo_login and self.dataforseo_password),
             "google_business_profile": bool(self.gbp_service_account_json),
+            "google_places": bool(self.google_places_api_key),
             "vertex_ai_gemini": bool(self.gcp_service_account_json and self.gcp_project),
             "admin_password": bool(self.admin_password),
             "session_secret": bool(self.session_secret),

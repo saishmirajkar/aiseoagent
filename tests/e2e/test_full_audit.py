@@ -66,9 +66,9 @@ def test_audit_completes(audit_result):
     assert 0 < a.coverage < 100  # planned modules are NOT_CHECKED, so coverage is partial
 
 
-def test_all_17_modules_reported(audit_result):
+def test_all_18_modules_reported(audit_result):
     numbers = {f["module_number"] for lst in audit_result["data"]["findings_by_category"].values() for f in lst}
-    assert numbers == set(range(1, 18))
+    assert numbers == set(range(1, 19))
 
 
 def test_technical_findings(audit_result):

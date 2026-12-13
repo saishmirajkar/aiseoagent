@@ -97,13 +97,13 @@ def test_missing_check_results_are_filled():
     assert {r.spec.id: r.status for r in results}["lazy.b"] == Status.NOT_CHECKED
 
 
-def test_registry_has_17_modules_in_order():
+def test_registry_has_18_modules_in_order():
     mods = all_modules()
-    assert sorted(m.number for m in mods) == list(range(1, 18))
+    assert sorted(m.number for m in mods) == list(range(1, 19))
     pos = {m.key: i for i, m in enumerate(mods)}
     for m in mods:  # every module runs after the modules it depends on
         assert all(pos[d] < pos[m.key] for d in m.depends_on), m.key
-    assert len({m.key for m in mods}) == 17
+    assert len({m.key for m in mods}) == 18
     for m in mods:
         assert len({c.id for c in m.checks}) == len(m.checks), m.key
 

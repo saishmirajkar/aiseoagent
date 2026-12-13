@@ -141,6 +141,8 @@ class AuditContext:
     shared: dict[str, Any] = field(default_factory=dict)  # module outputs for dependents
     llm: Any = None  # app.llm.client.LLMClient, or None when no API key is configured
     search: Any = None  # app.providers.search.SearchProvider, or None when not configured
+    local: Any = None  # app.datalayer.local_data.LocalProvider (Google Maps data), or None when not configured
+    competitor_data: Any = None  # app.datalayer.competitor_data.CompetitorData (DataForSEO), or None
 
 
 class CheckModule:

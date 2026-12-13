@@ -162,9 +162,12 @@ async def run_audit(audit_id: int, *, verify_tls: bool = True) -> str:
 
     from app.llm.client import make_llm
     from app.providers.search import make_search
+    from app.datalayer.local_data import make_local_provider
+    from app.datalayer.competitor_data import make_competitor_data
     ctx = AuditContext(audit_id=audit_id, site=site, settings=settings, inputs=inputs,
                        integrations=env().integration_status(), llm=make_llm(settings, audit_id),
-                       search=make_search(settings, audit_id))
+                       search=make_search(settings, audit_id), local=make_local_provider(),
+                       competitor_data=make_competitor_data())
     for m in modules:
         if await cancelled():
             await asyncio.to_thread(_set_status, audit_id, "cancelled", None)

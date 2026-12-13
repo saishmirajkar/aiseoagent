@@ -103,6 +103,7 @@ class PageData:
     mixed_content: list[str] = field(default_factory=list)
     resources: list[str] = field(default_factory=list)  # same-site CSS/JS (robots checks)
     embeds: list[str] = field(default_factory=list)  # video iframes (YouTube, Vimeo, ...)
+    map_embeds: list[str] = field(default_factory=list)  # embedded Google Maps iframes
     has_article_tag: bool = False
     # computed by the builder
     in_sitemap: bool = False

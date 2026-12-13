@@ -115,6 +115,7 @@ export function fixCode(fix: any): string {
   if (typeof fix === "object") {
     if (fix.code) return String(fix.code);
     if (fix.content) return String(fix.content);
+    if (fix.text) return String(fix.text);
     if (fix.type === "redirect_rule") return `# Apache\n${fix.apache}\n# Nginx\n${fix.nginx}`;
     if (fix.note) return String(fix.note);
     return JSON.stringify(fix, null, 2);

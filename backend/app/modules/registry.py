@@ -1,6 +1,6 @@
 """Module registry + safe runner.
 
-Planned modules are registered as placeholders so the report always lists all 17 factor
+Planned modules are registered as placeholders so the report always lists all 18 factor
 areas, and so coverage % honestly reflects what is not measured yet.
 """
 from __future__ import annotations
@@ -25,8 +25,12 @@ from app.modules.m09_schema import SchemaMarkup
 from app.modules.m10_backlinks import BacklinkAnalysis
 from app.modules.m11_outreach import LinkBuilding
 from app.modules.m12_mentions import BrandMentions
+from app.modules.m13_gbp import BusinessProfile
+from app.modules.m14_local import LocalSEO
+from app.modules.m15_reviews import Reviews
 from app.modules.m16_ai_visibility import AIVisibility
 from app.modules.m17_geo import GeoContent
+from app.modules.m18_competitors import CompetitorInsights
 
 log = logging.getLogger(__name__)
 MODULE_TIMEOUT_S = 900
@@ -58,11 +62,12 @@ def all_modules() -> list[CheckModule]:
         BacklinkAnalysis(),
         LinkBuilding(),
         BrandMentions(),
-        PlannedModule("gbp", 13, "Google Business Profile", Category.LOCAL, 5),
-        PlannedModule("citations", 14, "Citations & NAP", Category.LOCAL, 5),
-        PlannedModule("reviews", 15, "Review Management", Category.LOCAL, 5),
+        BusinessProfile(),
+        LocalSEO(),
+        Reviews(),
         AIVisibility(),
         GeoContent(),
+        CompetitorInsights(),
     ]
     return order_modules(mods)
 

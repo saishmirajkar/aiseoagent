@@ -118,6 +118,15 @@ def merge_overlaps(results: dict[str, list[CheckResult]]) -> list[CheckResult]:
             gen.reason = gen.summary = (f"Covered by “Images missing alt attribute”: the {len(used)} AI-drafted "
                                         "alt texts are attached there as ready-made fixes")
             changed.append(gen)
+
+    # Real Google reviews read directly replace the review sentiment guessed from web snippets.
+    themes, snippets = by.get("reviews.themes"), by.get("mentions.reviews")
+    measured = (Status.PASS, Status.WARNING, Status.FAIL)
+    if themes is not None and snippets is not None and themes.status in measured and snippets.status in measured:
+        snippets.status, snippets.items, snippets.affected = Status.NOT_APPLICABLE, [], 0
+        snippets.reason = snippets.summary = (f"Covered by “{themes.spec.title}”: your Google reviews were read "
+                                              "directly, which is more reliable than search snippets")
+        changed.append(snippets)
     return changed
 
 

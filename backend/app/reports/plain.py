@@ -37,13 +37,19 @@ AGENTS: dict[str, dict[str, str]] = {
     "brand_mentions": {"name": "Reputation Agent", "icon": "📣", "who": MARKETING,
                        "job": "Looks for where your business is talked about online and what people say about it."},
     "gbp": {"name": "Google Maps Agent", "icon": "📍", "who": MARKETING,
-            "job": "Will check your Google Business Profile, the listing people see on Google Maps."},
-    "citations": {"name": "Directory Listings Agent", "icon": "📒", "who": MARKETING,
-                  "job": "Will check that your name, address and phone number are the same on every online directory."},
+            "job": "Checks your Google Business Profile, the listing people see on Google Maps: open, claimed, "
+                   "linked to your site, with the right phone, address, categories, hours and photos."},
+    "local_seo": {"name": "Local Search Agent", "icon": "🗺️", "who": MARKETING,
+                  "job": "Checks where you show on Google Maps for your main searches, the local details on your "
+                         "website, and your listings on the main online directories."},
     "reviews": {"name": "Reviews Agent", "icon": "⭐", "who": MARKETING,
-                "job": "Will track your customer reviews and help you reply to them."},
+                "job": "Compares your Google reviews with nearby competitors, reads what customers say, and drafts "
+                       "replies to the ones still waiting for an answer."},
     "ai_visibility": {"name": "AI Assistant Agent", "icon": "🤖", "who": DESIGNER,
                       "job": "Checks whether ChatGPT, Claude and other AI assistants can read your site and recommend you."},
+    "competitors": {"name": "Competitor Agent", "icon": "🥊", "who": MARKETING,
+                    "job": "Finds who takes the first page of Google for your searches and compares you with them: "
+                           "links, traffic, speed, reviews and the searches they win that you don't."},
     "geo_content": {"name": "AI Answers Agent", "icon": "💬", "who": WRITER,
                     "job": "Checks that your pages are written so AI assistants can easily quote them in their answers."},
 }
@@ -479,10 +485,88 @@ P: dict[str, dict[str, str]] = {
                          "bad": "Public reviews about you are mixed or negative.",
                          "why": "Reviews affect who clicks on you and how AI assistants describe your business.",
                          "do": "Address recurring complaints and ask happy customers to leave a review."},
-    # 13-15 planned
-    "gbp.module": {"t": "Your Google Maps listing", "bad": "", "why": "", "do": ""},
-    "citations.module": {"t": "Your listings in online directories", "bad": "", "why": "", "do": ""},
-    "reviews.module": {"t": "Your customer reviews", "bad": "", "why": "", "do": ""},
+    # 13 Google Business Profile
+    "gbp.listing": {"t": "Your Google Maps listing",
+                    "bad": "We couldn't find your business on Google Maps, or Google shows it as closed.",
+                    "why": "The Maps listing is the first thing local customers see: the map box, directions and "
+                           "the call button.",
+                    "do": "Create or claim your listing at business.google.com, or reopen it if it's marked closed."},
+    "gbp.claimed": {"t": "You own your Google Maps listing",
+                    "bad": "Your Google Maps listing isn't claimed, so anyone can suggest changes to it.",
+                    "why": "Until you claim it you can't reply to reviews, add photos or fix wrong details.",
+                    "do": "Claim it at business.google.com (search for your business, then 'Own this business?')."},
+    "gbp.website": {"t": "Your Maps listing links to your website",
+                    "bad": "Your Google Maps listing doesn't link to your website.",
+                    "why": "The website button sends customers straight to you and tells Google the two belong "
+                           "together.",
+                    "do": "Add your website address in the listing's details."},
+    "gbp.nap_match": {"t": "Same phone and address on Maps and your website",
+                      "bad": "Your Google Maps listing shows a different phone number or address from your website.",
+                      "why": "Customers call the wrong number or go to the wrong place, and Google trusts both less.",
+                      "do": "Make them identical everywhere (listing, website and directories)."},
+    "gbp.categories": {"t": "The right categories on your Maps listing",
+                       "bad": "Your listing could use more or better categories.",
+                       "why": "Categories decide which searches Google shows your listing for.",
+                       "do": "Add the categories that describe your other services (suggestions are listed)."},
+    "gbp.hours": {"t": "Opening hours on your Maps listing",
+                  "bad": "Your Google Maps listing has no opening hours.",
+                  "why": "People skip businesses when they can't tell whether they're open.",
+                  "do": "Add your regular hours, and holiday hours when they change."},
+    "gbp.photos": {"t": "Photos on your Maps listing",
+                   "bad": "Your Google Maps listing has few or no photos.",
+                   "why": "Listings with photos get more calls, direction requests and website visits.",
+                   "do": "Add at least 10 real photos: outside, inside, your team and your work."},
+    "gbp.description": {"t": "A description on your Maps listing",
+                        "bad": "Your Google Maps listing has no description, or a very short one.",
+                        "why": "It's your chance to tell people what you do, in your own words.",
+                        "do": "Add a description (we drafted one from your website for you to check and paste in)."},
+    # 14 local SEO
+    "local.map_rank": {"t": "Where you show on Google Maps",
+                       "bad": "You're not in the top 3 on Google Maps for some of your main searches.",
+                       "why": "Most people choose from the first 3 businesses on the map.",
+                       "do": "Grow reviews, complete your listing and keep your details the same everywhere; the "
+                             "businesses above you are listed."},
+    "local.on_site": {"t": "Local details on your website",
+                      "bad": "Your website is missing some local details (address, tap-to-call number, map link or "
+                             "your town's name).",
+                      "why": "They help customers find and call you, and confirm to Google where you are.",
+                      "do": "Add the missing details to the footer or contact page."},
+    "local.citations": {"t": "Your listings on online directories",
+                        "bad": "You're missing from some main directories, or one shows a different phone number.",
+                        "why": "Matching listings back up your Google listing and bring extra customers.",
+                        "do": "Create the missing listings and correct the wrong ones, using the same details as "
+                              "your website."},
+    # 15 reviews
+    "reviews.standing": {"t": "Your Google reviews compared with nearby competitors",
+                         "bad": "Nearby competitors have more or better Google reviews than you.",
+                         "why": "Reviews help decide who Google shows first, and they're what customers compare.",
+                         "do": "Ask every happy customer for a review; a short link or QR code makes it easy."},
+    "reviews.recency": {"t": "Fresh reviews",
+                        "bad": "You haven't had a new Google review for a while.",
+                        "why": "Recent reviews show customers and Google that you're active.",
+                        "do": "Make asking for a review part of every finished job or order."},
+    "reviews.replies": {"t": "Replying to reviews",
+                        "bad": "Some reviews, including low ratings, haven't had a reply.",
+                        "why": "A polite reply shows future customers you care; an unanswered complaint has the "
+                               "last word.",
+                        "do": "Reply to each one (we drafted replies for you to edit and post)."},
+    "reviews.themes": {"t": "What customers say in reviews",
+                       "bad": "Some complaints come up again and again in your reviews.",
+                       "why": "Recurring complaints cost you customers; recurring praise is what to promote.",
+                       "do": "Fix the recurring problems, and feature the praised points on your website."},
+    # 18 competitors
+    "comp.serp_share": {"t": "Who takes Google's first page for your searches",
+                        "bad": "Competitors appear on Google's first page for your main searches more often than you.",
+                        "why": "These are the businesses customers see instead of you.",
+                        "do": "Look at the pages that outrank you and make yours more useful on the same topic."},
+    "comp.compare": {"t": "You compared with your top competitors",
+                     "bad": "Your top competitors are ahead of you on several measures.",
+                     "why": "It shows where you lose ground: links, traffic, speed or reviews.",
+                     "do": "Work on the biggest gaps first; each one is listed."},
+    "comp.keyword_gap": {"t": "Searches competitors win that you don't",
+                         "bad": "Competitors are on Google's first page for searches where you don't appear at all.",
+                         "why": "People already search for these, and they go to your competitors.",
+                         "do": "Create or extend pages for the biggest searches on the list."},
     # 16 ai visibility
     "ai.crawler_access": {"t": "AI assistants are allowed to read your site",
                           "bad": "Your site blocks some AI assistants from reading it.",
@@ -529,6 +613,12 @@ P: dict[str, dict[str, str]] = {
 
 # NOT_CHECKED reasons in plain words (first match wins); the original reason stays in the technical details
 _REASONS = [
+    (r"DataForSEO rejected", "The DataForSEO login saved in Settings was rejected; it needs checking."),
+    (r"Google Maps data not configured", "Needs the Google Maps data service (DataForSEO or Google Places) to be "
+                                         "set up in Settings."),
+    (r"Google Places (doesn't|returns only)", "Needs the fuller Google Maps data service (DataForSEO) to check this."),
+    (r"Needs DataForSEO", "Needs the DataForSEO data service to be set up in Settings."),
+    (r"No business name", "Needs the business's name in the audit details."),
     (r"not built yet", "This agent is still being built and will join in a later update."),
     (r"Search Console", "Needs access to your Google Search Console account (a free Google tool). Your developer can connect it."),
     (r"Analytics", "Needs access to your Google Analytics account."),
@@ -598,6 +688,7 @@ def _found(d: dict[str, Any], spec: dict[str, str], population: str | None) -> s
 _AI = ("Medium", "AI judgement from your page content. Review it before acting.")
 _RULE = ("Medium", "Rule of thumb applied to your page content.")
 _SAMPLE = ("Medium", "Based on a sample of search results, not a complete list.")
+_MAPS = ("High", "Read from your Google Maps listing.")
 CONFIDENCE: dict[str, tuple[str, str]] = {
     **dict.fromkeys(["kw.mapping", "kw.cannibalization", "content.gaps", "meta.keyword_in_title",
                      "meta.intent_alignment", "links.suggestions", "img.alt_generation", "geo.answer_first",
@@ -606,7 +697,14 @@ CONFIDENCE: dict[str, tuple[str, str]] = {
                      "kw.opportunities", "bl.suspicious", "tech.js_dependent", "schema.missing_types",
                      "geo.question_headings", "geo.faq", "geo.sources_and_stats", "geo.authorship",
                      "geo.eeat_site", "geo.fact_consistency", "img.filename"], _RULE),
-    **dict.fromkeys(["bl.discovered", "mentions.unlinked", "mentions.share", "bl.link_gap"], _SAMPLE),
+    **dict.fromkeys(["bl.discovered", "mentions.unlinked", "mentions.share", "bl.link_gap", "local.citations"], _SAMPLE),
+    **dict.fromkeys(["gbp.listing", "gbp.claimed", "gbp.website", "gbp.nap_match", "gbp.categories", "gbp.hours",
+                     "gbp.photos", "gbp.description", "reviews.standing", "reviews.recency", "reviews.replies"], _MAPS),
+    "local.map_rank": _MAPS,
+    "reviews.themes": ("Medium", "AI summary of your Google reviews. Review it before acting."),
+    "comp.serp_share": ("Medium", "Google's first page for a handful of your main searches; positions change daily."),
+    "comp.compare": ("Medium", "Public data and estimates for each website; useful for direction, not exact figures."),
+    "comp.keyword_gap": ("Medium", "DataForSEO's estimate of Google rankings and search volumes."),
     "kw.search_volume": ("Medium", "Google Trends shows relative interest only, not exact search numbers."),
     "kw.difficulty": ("Medium", "Estimated from the sites ranking today; not an exact score."),
     "perf.field_cwv": ("High", "Google's own measurements from real Chrome visitors (last 28 days)."),
