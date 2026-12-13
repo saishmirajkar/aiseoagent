@@ -273,9 +273,9 @@ class PlacesLocal(LocalProvider):
                 msg = (r.json().get("error") or {}).get("message", "")
             except ValueError:
                 pass
-            raise DataUnavailable("Google Places API refused the request"
-                                  + (f": {msg[:200]}" if msg else "")
-                                  + " (enable 'Places API (New)' for this key in Google Cloud)")
+            hint = (" (check the GOOGLE_PLACES_API_KEY value)" if "not valid" in msg.lower() else
+                    " (enable 'Places API (New)' for this key in Google Cloud)")
+            raise DataUnavailable("Google Places API refused the request" + (f": {msg[:200]}" if msg else "") + hint)
         r.raise_for_status()
         places = r.json().get("places") or []
         await asyncio.to_thread(cache.put, "places", key, places, timedelta(days=3))
