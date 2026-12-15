@@ -56,7 +56,7 @@ def page_type(url: str, page: PageData | None, site: SiteModel) -> str:
         return "leftover"
     types = set(((page.structured_data or {}).get("types") or []) if page else [])
     og = ((page.og or {}).get("type") or "").lower() if page else ""
-    if PRODUCT.search(path) or og == "product" or "Product" in types:
+    if PRODUCT.search(path) or og == "product" or types & {"Product", "ProductGroup"}:
         return "product"
     if CATEGORY.search(path) or "CollectionPage" in types:
         return "category"

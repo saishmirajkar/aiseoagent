@@ -189,6 +189,8 @@ def _satisfied(expected: str, present: set[str]) -> bool:
         return True
     if expected == "Organization" and "LocalBusiness" in present:
         return True
+    if expected == "Product" and "ProductGroup" in present:  # a product with variants
+        return True
     return False
 
 

@@ -185,6 +185,20 @@ def test_schema_errors_required_conflicts():
     assert conf["type"] == "Organization" and conf["problem"] == "different names"
 
 
+def test_product_group_with_priced_variants_is_complete():
+    """Shopify-style ProductGroup: the price sits on each variant, so the group itself needs no offers."""
+    offer = {"@type": "Offer", "price": "2185.00", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}
+    group = {"@context": "https://schema.org", "@type": "ProductGroup", "name": "Three Row Ring", "productGroupID": "1",
+             "hasVariant": [{"@type": "Product", "name": "Three Row Ring - 6", "sku": "R6", "offers": offer}]}
+    unpriced = {**group, "hasVariant": [{"@type": "Product", "name": "Three Row Ring - 7"}]}
+    s = site([page("/", structured_data=_sd(ORG, WEBSITE), links=[link("/products/ring"), link("/products/ring-2")]),
+              page("/products/ring", structured_data=_sd(group)),
+              page("/products/ring-2", structured_data=_sd(unpriced))])
+    r = run(SCHEMA, ctx(s))
+    assert urls(r["schema.required"]) == {BASE + "/products/ring-2"}  # only the variant with no price
+    assert BASE + "/products/ring" not in urls(r["schema.missing_types"])  # a ProductGroup is product markup
+
+
 def test_identical_schema_copies_count_once():
     s = site([page("/", structured_data=_sd(ORG, ORG, WEBSITE))])
     r = run(SCHEMA, ctx(s))

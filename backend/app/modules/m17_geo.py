@@ -10,6 +10,7 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from app.crawler.parser import STREET, plausible_phone
 from app.llm.client import BOOL, LLMError, STR, arr, obj
 from app.modules.common import is_utility
 from app.llm.summaries import cached_analysis, chunks, page_summary, select_pages, site_context
@@ -55,11 +56,6 @@ def extract_fact_claims(pages) -> dict[str, list[dict]]:
 
 
 
-# street number + 1-3 name words starting with a letter or an ordinal ("2021 3020 S Broadway": 2021 isn't a street)
-STREET = re.compile(r"(?<!\d)\b(\d{2,6})\s+((?:[nsew]\.?\s+|north\s+|south\s+|east\s+|west\s+)?"
-                    r"(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))(?:\s+(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))){0,2}?)\s+"
-                    r"(st|street|ave|avenue|blvd|boulevard|rd|road|dr|drive|way|ln|lane|ct|court|pl|place|pkwy|hwy|"
-                    r"broadway)\b\.?", re.I)
 _DIR = {"n": "north", "s": "south", "e": "east", "w": "west"}
 _SUFFIX = {"st": "street", "ave": "avenue", "blvd": "boulevard", "rd": "road", "dr": "drive", "ln": "lane",
            "ct": "court", "pl": "place", "pkwy": "parkway", "hwy": "highway"}
@@ -74,6 +70,8 @@ def _street_key(m: re.Match) -> str:
 def _phone_key(raw: str) -> str | None:
     """10 digits, or 11 starting with country code 1, or an international +number. Longer digit runs are usually
     a phone number running into the next number on the page ("434-8446 3020 S Broadway"), so they're skipped."""
+    if not plausible_phone(raw):  # ring sizes, quantities ("10.5 11 11.5 12")
+        return None
     digits = re.sub(r"\D", "", raw or "")
     if len(digits) == 10 or (len(digits) == 11 and digits[0] == "1") or ((raw or "").strip().startswith("+")
                                                                           and 10 <= len(digits) <= 15):

@@ -24,6 +24,10 @@ RULES: dict[str, TypeRule] = {
     "WebSite": TypeRule((), ("name", "url")),
     "Article": TypeRule((), ("headline", "image", "datePublished", "dateModified", "author")),
     "Product": TypeRule(("name", "offers|review|aggregateRating"), ("image", "description", "brand", "sku")),
+    # Google's product variants: price and availability live on each variant (hasVariant → Product, checked
+    # as a Product below), so a group with variants needs no offers of its own (Shopify marks products up so)
+    "ProductGroup": TypeRule(("name", "hasVariant|offers|review|aggregateRating"),
+                             ("description", "brand", "productGroupID", "variesBy", "url")),
     "Offer": TypeRule(("price|priceSpecification", "priceCurrency|priceSpecification"), ("availability", "url")),
     "AggregateOffer": TypeRule(("lowPrice", "priceCurrency"), ("highPrice", "offerCount")),
     "BreadcrumbList": TypeRule(("itemListElement",), ()),
@@ -45,7 +49,7 @@ RULES: dict[str, TypeRule] = {
 
 ALIASES = {"BlogPosting": "Article", "NewsArticle": "Article", "TechArticle": "Article", "Report": "Article",
            "ScholarlyArticle": "Article", "Corporation": "Organization", "NGO": "Organization",
-           "OnlineStore": "Organization", "EducationalOrganization": "Organization", "ProductGroup": "Product",
+           "OnlineStore": "Organization", "EducationalOrganization": "Organization",
            "IndividualProduct": "Product", "Course": None}
 
 LOCAL_SUBTYPES = {
@@ -60,7 +64,7 @@ LOCAL_SUBTYPES = {
 SINGLETONS = {"Organization", "LocalBusiness", "WebSite", "BreadcrumbList", "FAQPage"}
 NESTED = {"offers": "Offer", "itemListElement": "ListItem", "mainEntity": "Question", "acceptedAnswer": "Answer",
           "aggregateRating": "AggregateRating", "review": "Review", "reviewRating": "Rating",
-          "address": "PostalAddress"}
+          "address": "PostalAddress", "hasVariant": "Product"}
 
 
 def types_of(item: dict) -> list[str]:

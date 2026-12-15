@@ -29,6 +29,36 @@ PAGE_FRAME = ('header, footer, aside, [role="banner"], [role="contentinfo"], [ro
 MOUNT_IDS = ("root", "app", "__next", "__nuxt", "___gatsby", "svelte", "main-app")
 _WS = re.compile(r"\s+")
 _PHONE = re.compile(r"(?<![\w/])(\+?\(?\d[\d\s().\-]{7,18}\d)(?![\w/])")
+
+
+# street number + 1-3 name words starting with a letter or an ordinal ("2021 3020 S Broadway": 2021 isn't a street)
+STREET = re.compile(r"(?<!\d)\b(\d{2,6})\s+((?:[nsew]\.?\s+|north\s+|south\s+|east\s+|west\s+)?"
+                    r"(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))(?:\s+(?:[a-z][a-z0-9.]*|\d+(?:st|nd|rd|th))){0,2}?)\s+"
+                    r"(st|street|ave|avenue|blvd|boulevard|rd|road|dr|drive|way|ln|lane|ct|court|pl|place|pkwy|hwy|"
+                    r"broadway)\b\.?", re.I)
+
+
+_TRAILING_US_PHONE = re.compile(r"(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]\d{4}$")
+
+
+def _trim_phone(cand: str) -> str:
+    """A ZIP code or house number run into the phone ("CA 90013 (626) 864-0090") makes one long digit run;
+    keep the phone at its end."""
+    if cand.startswith("+") or sum(ch.isdigit() for ch in cand) <= 11:
+        return cand
+    m = _TRAILING_US_PHONE.search(cand)
+    return m.group(0).strip() if m else cand
+
+
+def plausible_phone(raw: str) -> bool:
+    """Phone numbers are written in groups of 2+ digits ("(626) 864-0090", "+44 20 7946 0958"); one-digit
+    groups only appear right after a country code ("+33 1 23 45 67 89", "1 626 864 0090"). Runs of
+    sizes or quantities ("10.5 11 11.5 12", "1 2 3 4 5 6 7 8 9") have one-digit groups elsewhere."""
+    groups = re.findall(r"\d+", raw or "")
+    if not groups:
+        return False
+    plus = (raw or "").lstrip().startswith("+")
+    return all(len(g) >= 2 or (i == 0 and (plus or g == "1")) or (i == 1 and plus) for i, g in enumerate(groups))
 MAP_HOST = re.compile(r"(//(www\.)?google\.[a-z.]+/maps|//maps\.google\.|//maps\.app\.goo\.gl/|//goo\.gl/maps|"
                       r"//g\.page/|//(www\.)?google\.[a-z.]+/.*[?&]cid=\d|//share\.google/)", re.I)
 _VIDEO_HOST = re.compile(r"//(www\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be|player\.vimeo\.com|"
@@ -587,10 +617,13 @@ def parse_page(page: PageData, html: str, scope: SiteScope) -> ShellSignals:
     page.word_count = len(words)
     page.content_hash = content_hash(text) if text else None
     page.simhash = simhash(text) if text else None
-    phones = {m.group(1).strip() for m in _PHONE.finditer(full_text)  # phones often sit in the footer
-              if 9 <= sum(c.isdigit() for c in m.group(1)) <= 15}
+    cands = [_trim_phone(m.group(1).strip()) for m in _PHONE.finditer(full_text)]  # phones often sit in the footer
+    phones = {c for c in cands if 9 <= sum(ch.isdigit() for ch in c) <= 15 and plausible_phone(c)}
     if phones:
         page.nap["text_phones"] = sorted(phones)[:5]
+    streets = list(dict.fromkeys(m.group(0).strip() for m in STREET.finditer(full_text)))  # footer addresses too
+    if streets:
+        page.nap["text_streets"] = streets[:3]
 
     return ShellSignals(word_count=page.word_count, script_count=script_count,
                         mount_empty=mount_empty, noscript_js=noscript_js)

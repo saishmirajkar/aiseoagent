@@ -125,7 +125,8 @@ class LocalSEO(CheckModule):
         contact = [p for p in pages if re.search(r"contact|location|visit|find-us|directions", urlsplit(p.url).path, re.I)]
         key_pages = [p for p in [home, *contact] if p]
         missing = []
-        if not any(p.nap.get("address_element") or any(p.url in u for u in nap.streets.values()) for p in key_pages):
+        if not any(p.nap.get("address_element") or p.nap.get("text_streets")
+                   or any(p.url in u for u in nap.streets.values()) for p in key_pages):
             missing.append({"label": "street address", "signal": "Street address on the homepage or contact page",
                             "fix": "Show the full address in the footer (it then appears on every page)."})
         if not any(p.nap.get("tel_links") for p in key_pages):

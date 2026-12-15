@@ -74,3 +74,5 @@ def test_run_on_digits_are_not_phone_numbers():
     from app.modules.m17_geo import _phone_key
     assert _phone_key("424-434-8446") == "4244348446" and _phone_key("+1 (424) 434-8446") == "4244348446"
     assert _phone_key("434-8446 3020") is None and _phone_key("34 8446 3020 9") is None
+    assert _phone_key("10.5 11 11.5 12") is None  # ring sizes, not (105) 111-1512
+    assert _phone_key("+33 1 23 45 67 89") is not None and _phone_key("1-800-555-1212") == "8005551212"

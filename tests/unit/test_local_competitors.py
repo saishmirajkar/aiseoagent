@@ -409,3 +409,22 @@ def test_compare_without_competitor_data_is_not_a_pass(monkeypatch):
     c = _ctx(site([page("/")]), None, competitors=["https://rival1.com/"])
     r = run(CompetitorInsights(), c)
     assert r["comp.compare"].status == Status.NOT_CHECKED
+
+
+def test_local_on_site_counts_a_footer_address():
+    """A street address in the footer's visible text counts (most shops put it there, not in <address>)."""
+    from app.crawler.parser import parse_page
+    from app.crawler.urls import SiteScope
+    from app.sitemodel.types import PageData
+    html = ("<html><head><title>KIS Jewelry</title></head><body><main><h1>Fine jewelry</h1></main>"
+            "<footer>KIS Jewelry 550 S. Hill St Suite 1205 Los Angeles, CA 90013 (626) 864-0090</footer>"
+            "<div>Ring size 4 4.5 5 5.5 6 6.5 7 10.5 11 11.5 12</div></body></html>")
+    parsed = PageData(url=BASE + "/", final_url=BASE + "/", status=200, is_html=True)
+    parse_page(parsed, html, SiteScope("ex.com"))
+    assert parsed.nap["text_streets"] == ["550 S. Hill St"]
+    assert parsed.nap["text_phones"] == ["(626) 864-0090"]  # the ring sizes are not phone numbers
+    home = page("/", title="KIS Jewelry", nap=parsed.nap, text="Fine jewelry")
+    c = _ctx(site([home]), FakeLocal(_me()))
+    c.search = FakeSearch(lambda q: [])
+    labels = [i.evidence["signal"] for i in run(LocalSEO(), c)["local.on_site"].items]
+    assert not any("Street address" in x for x in labels)
