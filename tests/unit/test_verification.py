@@ -245,6 +245,26 @@ def test_facet_and_scoped_product_urls():
     assert not is_scoped_product_url("https://s.com/products/westsider")
 
 
+
+def test_duplicate_product_addresses_wait_for_spare_budget():
+    """Shopify variant selections and click-tracking links are the product page again: crawled last."""
+    import asyncio
+    import itertools
+    from app.crawler.crawl import Crawler
+    from app.crawler.urls import is_duplicate_product_url
+    for u in ("https://s.com/products/ring?variant=67993020367214", "https://s.com/products/ring?_pos=4&_sid=8b&_ss=r",
+              "https://s.com/collections/rings/products/ring"):
+        assert is_duplicate_product_url(u), u
+    for u in ("https://s.com/products/ring", "https://s.com/collections/rings?page=2", "https://s.com/pages/contact"):
+        assert not is_duplicate_product_url(u), u
+    c = Crawler.__new__(Crawler)
+    c._deferred, c._seq = [], itertools.count()
+    q: asyncio.PriorityQueue = asyncio.PriorityQueue()
+    c._enqueue_link(q, "https://s.com/products/ring?variant=1", 1, 1)
+    c._enqueue_link(q, "https://s.com/pages/about", 1, 1)
+    assert q.qsize() == 1 and [d[2] for d in c._deferred] == ["https://s.com/products/ring?variant=1"]
+
+
 def test_domain_like_link_is_a_page_not_a_file():
     from app.modules.common import resource_kind
     assert resource_kind("https://s.com/blogs/posts/comunitymade.com") == "page"

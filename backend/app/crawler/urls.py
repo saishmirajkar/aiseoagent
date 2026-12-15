@@ -144,6 +144,21 @@ def is_scoped_product_url(url: str) -> bool:
     return bool(SCOPED_PRODUCT.match(urlsplit(url).path or ""))
 
 
+SHOP_TRACKING = {"_pos", "_sid", "_ss", "_psq", "_fid"}  # Shopify search/recommendation click tracking
+
+
+def is_duplicate_product_url(url: str) -> bool:
+    """Another address for a product page that canonicalises to /products/<p>: the collection-scoped path,
+    a ?variant= selection, or a link carrying Shopify's click-tracking parameters."""
+    if is_scoped_product_url(url):
+        return True
+    parts = urlsplit(url)
+    q = parse_qs(parts.query, keep_blank_values=True)
+    if set(q) & SHOP_TRACKING:
+        return True
+    return "variant" in q and "/products/" in (parts.path or "")
+
+
 PAGINATION = re.compile(r"/page/\d+/?$|/p/\d+/?$", re.I)
 
 
