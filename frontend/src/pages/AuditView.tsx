@@ -42,7 +42,8 @@ export default function AuditView({ id }: { id: number }) {
         </div>
         {a.status === "completed" && (
           <div className="row gap">
-            <a className="button" href={`/api/audits/${id}/report.html`} target="_blank" rel="noreferrer">HTML report</a>
+            <a className="button" href={`/api/audits/${id}/report.html`} target="_blank" rel="noreferrer">Client report</a>
+            <a className="button" href={`/api/audits/${id}/report.html?audience=engineer`} target="_blank" rel="noreferrer">Engineer report</a>
             <a className="button" href={`/api/audits/${id}/report.csv`}>CSV</a>
             <a className="button" href={`/api/audits/${id}/report.json`}>JSON</a>
           </div>

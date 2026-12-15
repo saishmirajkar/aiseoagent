@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineer report – {{ audit.domain }}</title>
+{% include "_style.html.j2" %}
+<style>
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:12px 0}
+.stat b{display:block;font-size:26px;line-height:1.2}.stat span{font-size:12px;color:var(--muted)}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.issue-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.issue-head .n{font-weight:700;color:var(--accent);min-width:26px}
+.meta{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+td.num{text-align:right;white-space:nowrap}
+a{color:var(--accent)}
+@media print{details.tech{display:block}.issue{break-inside:auto}tr{break-inside:avoid}}
+</style>
+</head>
+<body><div class="wrap">
+
+<h1>Engineer report: {{ audit.domain }}</h1>
+<p class="lead">{{ audit.url }} · audit #{{ audit.id }} · {{ (audit.finished_at or generated_at)[:16]|replace('T', ' ') }} UTC · {{ generator }}</p>
+
+<div class="stats">
+  <div class="card stat"><b>{{ scores.overall if scores.overall is not none else "–" }}</b><span>Overall score / 100</span></div>
+  <div class="card stat"><b>{{ coverage if coverage is not none else "–" }}%</b><span>Coverage (checks measured)</span></div>
+  <div class="card stat"><b class="bad">{{ status_counts.get('FAIL', 0) }}</b><span>FAIL</span></div>
+  <div class="card stat"><b class="warn">{{ status_counts.get('WARNING', 0) }}</b><span>WARNING</span></div>
+  <div class="card stat"><b class="ok">{{ status_counts.get('PASS', 0) }}</b><span>PASS</span></div>
+  <div class="card stat"><b>{{ status_counts.get('NOT_CHECKED', 0) }}</b><span>NOT_CHECKED · {{ status_counts.get('N/A', 0) }} N/A</span></div>
+</div>
+
+<table><thead><tr><th>Category</th><th class="num">Score</th><th class="num">Coverage</th></tr></thead><tbody>
+{% for key, c in (scores.categories or {}).items() %}<tr><td>{{ category_labels.get(key, key) }}</td><td class="num">{{ c.score if c.score is not none else '–' }}</td><td class="num">{{ c.coverage }}%</td></tr>{% endfor %}
+</tbody></table>
+{% if plain.coverage_sentence %}<p class="muted small">{{ plain.coverage_sentence }}</p>{% endif %}
+{% if audit.input %}<p class="muted small">Inputs: {% for k, v in audit.input.items() if v and k != 'url' %}{{ k }}=<code>{{ v|join(', ') if v is iterable and v is not string else v }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+
+<h2>Fix queue ({{ issues|length }})</h2>
+<p class="lead">Every FAIL and WARNING, in fix order (priority = impact against effort, then FAIL before WARNING, then pages affected). The client dashboard shows the same order.</p>
+<div class="scroll"><table><thead><tr><th>#</th><th>Status</th><th>Check</th><th>Agent</th><th class="num">Affected</th><th>Impact</th><th>Effort</th><th>Root cause</th></tr></thead><tbody>
+{% for f in issues %}<tr><td>{{ loop.index }}</td><td><span class="pill p-{{ f.status }}">{{ f.status }}</span></td>
+<td><a href="#f-{{ f.id }}">{{ f.title }}</a><div class="muted small"><code>{{ f.check_id }}</code></div></td>
+<td>{{ f.agent }}</td><td class="num">{{ f.affected }}{% if f.total %}/{{ f.total }}{% endif %}</td><td>{{ f.impact }}</td><td>{{ f.effort }}</td><td class="small">{{ f.root_cause or '' }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No issues found.</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Issues in detail</h2>
+{% for f in issues %}
+<div class="section issue" id="f-{{ f.id }}">
+  <div class="issue-head"><span class="n">{{ loop.index }}.</span><span class="pill p-{{ f.status }}">{{ f.status }}</span><h3>{{ f.title }}</h3></div>
+  <div class="meta"><code>{{ f.check_id }}</code> · {{ f.agent }} ({{ f.module_name }}) · {{ f.affected }}{% if f.total %}/{{ f.total }}{% endif %} affected · impact {{ f.impact }} · effort {{ f.effort }}{% if f.confidence %} · confidence {{ f.confidence.level }}{% endif %}</div>
+  {% if f.root_cause and f.root_cause not in (f.summary or '') %}<p><b>Root cause:</b> {{ f.root_cause }}</p>{% endif %}
+  {% if f.summary %}<p>{{ f.summary }}</p>{% endif %}
+  <p><b>Why:</b> {{ f.why }}<br><b>Fix:</b> {{ f.fix }}</p>
+  <p class="muted small">Client sees it as: “{{ f.plain_title }}”</p>
+  {% if f.generated_fix %}<div class="muted">Ready-made fix</div><pre>{{ f.generated_fix|fix_code }}</pre>{% endif %}
+  {% include "_tech_items.html.j2" %}
+</div>
+{% endfor %}
+
+{% if not_checked %}
+<h2>Not measured ({{ not_checked|length }})</h2>
+<p class="lead">Excluded from the score. The “Unblock with” column is what to set up (keys and access go in Replit Secrets).</p>
+<div class="scroll"><table><thead><tr><th>Check</th><th>Agent</th><th>Reason</th><th>Unblock with</th></tr></thead><tbody>
+{% for f in not_checked|sort(attribute='check_id') %}<tr><td>{{ f.title }}<div class="muted small"><code>{{ f.check_id }}</code></div></td><td>{{ f.agent }}</td><td class="small">{{ f.reason or '' }}</td><td class="small">{{ f.reason|plain_reason }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+{% set passed = [] %}{% set na = [] %}
+{% for lst in findings_by_category.values() %}{% for f in lst %}{% if f.status == 'PASS' %}{% set _ = passed.append(f) %}{% elif f.status == 'N/A' %}{% set _ = na.append(f) %}{% endif %}{% endfor %}{% endfor %}
+<h2>Passed ({{ passed|length }})</h2>
+<div class="scroll"><table><thead><tr><th>Check</th><th>Agent</th><th>Result</th></tr></thead><tbody>
+{% for f in passed|sort(attribute='check_id') %}<tr><td>{{ f.title }}<div class="muted small"><code>{{ f.check_id }}</code></div></td><td>{{ f.agent }}</td><td class="small">{{ f.summary or '' }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if na %}
+<h2>Not applicable ({{ na|length }})</h2>
+<div class="scroll"><table><thead><tr><th>Check</th><th>Why</th></tr></thead><tbody>
+{% for f in na|sort(attribute='check_id') %}<tr><td><code>{{ f.check_id }}</code> {{ f.title }}</td><td class="small">{{ f.reason or f.summary or '' }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+<h2>Module runs</h2>
+<div class="scroll"><table><thead><tr><th>Module</th><th>Status</th><th class="num">Coverage</th><th class="num">Time</th><th>Error</th></tr></thead><tbody>
+{% for m in modules|sort(attribute='module') %}<tr><td>{{ m.name }} <span class="muted small"><code>{{ m.module }}</code></span></td><td>{{ m.status }}</td><td class="num">{{ m.coverage if m.coverage is not none else '–' }}{% if m.coverage is not none %}%{% endif %}</td><td class="num">{{ ((m.duration_ms or 0) / 1000)|round(1) }} s</td><td class="small">{{ m.error or '' }}</td></tr>{% endfor %}
+</tbody></table></div>
+
+<h2>Crawl, keywords, speed and pages</h2>
+{% include "_dev.html.j2" %}
+
+</div></body></html>

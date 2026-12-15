@@ -1,0 +1,6 @@
+<p><b>{{ f.title }}</b> <span class="muted">({{ f.check_id }} · {{ f.status }}{% if f.status in ['FAIL','WARNING'] %} · {{ f.affected }}{% if f.total %}/{{ f.total }}{% endif %} affected · impact {{ f.impact }} · effort {{ f.effort }}{% endif %})</span></p>
+{% if f.reason %}<p><b>Not measured:</b> {{ f.reason }}</p>{% endif %}
+{% if f.summary %}<p>{{ f.summary }}</p>{% endif %}
+{% if f.status in ['FAIL','WARNING'] %}<p><b>Why:</b> {{ f.why }}<br><b>Fix:</b> {{ f.fix }}</p>{% endif %}
+{% if f.generated_fix %}<div class="muted">Ready-made fix</div><pre>{{ f.generated_fix|fix_code }}</pre>{% endif %}
+{% include "_tech_items.html.j2" %}

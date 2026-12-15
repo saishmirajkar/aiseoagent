@@ -19,6 +19,7 @@ from app.modules.base import CATEGORY_LABELS
 from app.modules.registry import all_modules
 from app.reports.plain import (
     access_groups, agent_summaries, counts_sentence, coverage_sentence, coverage_table, grade, plain_fields,
+    plain_reason,
 )
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -72,7 +73,7 @@ def missing_summary(findings: list[Finding]) -> list[str]:
     return out
 
 
-def top_fixes(findings: list[Finding], n: int = 10) -> list[Finding]:
+def top_fixes(findings: list[Finding], n: int | None = 10) -> list[Finding]:
     issues = [f for f in findings if f.status in ("FAIL", "WARNING")]
     issues.sort(key=lambda f: (-f.priority, 0 if f.status == "FAIL" else 1, -f.affected, f.check_id))
     return issues[:n]
@@ -185,12 +186,14 @@ def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
         "coverage": audit.coverage, "status_counts": counts,
         "category_labels": CATEGORY_LABELS,
         "top_fixes": [finding_dict(x) for x in top_fixes(findings)],
+        "issues": [finding_dict(x) for x in top_fixes(findings, None)],  # every FAIL/WARNING, fix order
         "plain": plain_summary(db, audit_id, overall, counts, f, all_dicts),
         "agents": agent_summaries(all_dicts, module_order()),
         "missing": missing_summary(findings),
         "findings_by_category": by_cat,
         "not_checked": [finding_dict(x) for x in findings if x.status == "NOT_CHECKED"],
-        "modules": [{"module": r.module, "status": r.status, "coverage": r.coverage, "error": r.error,
+        "modules": [{"module": r.module, "name": module_name(r.module), "status": r.status,
+                     "coverage": r.coverage, "error": r.error,
                      "duration_ms": r.duration_ms} for r in runs],
         "site": {k: f.get(k) for k in ("start_url", "origin", "host", "robots", "ai_bots", "sitemaps",
                                        "sitemap_found", "sitemap_url_count", "llms_txt", "https", "variants",
@@ -243,11 +246,17 @@ def _env() -> Environment:
                       trim_blocks=True, lstrip_blocks=True)
     env.filters["evidence"] = fmt_evidence
     env.filters["fix_code"] = fix_code
+    env.filters["plain_reason"] = plain_reason
     return env
 
 
 def render_html(data: dict[str, Any]) -> str:
     return _env().get_template("report.html.j2").render(**data)
+
+
+def render_engineer_html(data: dict[str, Any]) -> str:
+    """The technical report for the SEO team: every issue in fix order with all its pages and fixes."""
+    return _env().get_template("engineer.html.j2").render(**data, open_all=True, item_limit=1000)
 
 
 def render_json(data: dict[str, Any]) -> str:

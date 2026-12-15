@@ -161,6 +161,21 @@ def test_reports_render(audit_result):
         (out / "example-findings.csv").write_text(csv_text, encoding="utf-8")
 
 
+def test_engineer_report(audit_result):
+    from app.reports.build import render_engineer_html, render_html
+    d = audit_result["data"]
+    html = render_engineer_html(d)
+    issues = d["issues"]
+    assert issues and all(f["status"] in ("FAIL", "WARNING") for f in issues)
+    assert len(issues) == sum(d["status_counts"].get(s, 0) for s in ("FAIL", "WARNING"))
+    assert [f["id"] for f in issues[:len(d["top_fixes"])]] == [f["id"] for f in d["top_fixes"]]  # same order
+    assert "Fix queue" in html and "Module runs" in html and "Not measured" in html
+    for f in issues:  # every issue has its own detail block with its check id
+        assert f'id="f-{f["id"]}"' in html and f["check_id"] in html
+    assert "<details class=\"tech\" open>" in html  # crawl/speed/pages sections are expanded
+    assert "<details class=\"tech\" open>" not in render_html(d)  # the client report keeps them folded
+
+
 def test_persisted_site_model(audit_result, db):
     from app.db.models import Image, Link, Page, PageText
     aid = audit_result["audit"].id

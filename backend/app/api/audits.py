@@ -16,8 +16,8 @@ from app.db.models import Audit, Finding, Image, Link, Page, PageText, Site, Sit
 from app.db.session import get_db
 from app.queue import jobs
 from app.reports.build import (
-    STATUS_ORDER, build_report_data, finding_dict, module_order, plain_summary, render_csv, render_html, render_json,
-    top_fixes,
+    STATUS_ORDER, build_report_data, finding_dict, module_order, plain_summary, render_csv, render_engineer_html,
+    render_html, render_json, top_fixes,
 )
 from app.reports.plain import agent_summaries
 from app.settings_store import load as load_settings
@@ -211,17 +211,23 @@ _CT = {"html": "text/html; charset=utf-8", "json": "application/json", "csv": "t
 
 
 @router.get("/audits/{audit_id}/report.{fmt}")
-def get_report(audit_id: int, fmt: str, download: bool = False, db: Session = Depends(get_db)) -> Response:
-    if fmt not in _CT:
+def get_report(audit_id: int, fmt: str, download: bool = False, audience: str = "client",
+               db: Session = Depends(get_db)) -> Response:
+    if fmt not in _CT or audience not in ("client", "engineer"):
         raise HTTPException(404, "Unknown format")
+    engineer = fmt == "html" and audience == "engineer"
     a = _get_audit(db, audit_id)
     data = None
     if a.status == "completed":
         try:  # rendered fresh so older audits get the current report layout and wording
             rd = build_report_data(db, audit_id)
-            data = {"html": render_html, "json": render_json, "csv": render_csv}[fmt](rd).encode("utf-8")
+            render = render_engineer_html if engineer else {"html": render_html, "json": render_json,
+                                                             "csv": render_csv}[fmt]
+            data = render(rd).encode("utf-8")
         except Exception:  # fall back to the copy stored when the audit finished
             log.exception("report render failed for audit %s", audit_id)
+    if data is None and engineer:
+        raise HTTPException(404, "Report not available")
     if data is None:
         key = (a.report_keys or {}).get(fmt)
         data = blob_store().get(key) if key else None
@@ -229,7 +235,8 @@ def get_report(audit_id: int, fmt: str, download: bool = False, db: Session = De
         raise HTTPException(404, "Report not available")
     headers = {}
     if download or fmt != "html":
-        headers["Content-Disposition"] = f'attachment; filename="seo-audit-{audit_id}.{fmt}"'
+        name = f"seo-audit-{audit_id}{'-engineer' if engineer else ''}.{fmt}"
+        headers["Content-Disposition"] = f'attachment; filename="{name}"'
     return Response(content=data, media_type=_CT[fmt], headers=headers)
 
 
