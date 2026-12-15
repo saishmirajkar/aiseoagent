@@ -55,6 +55,10 @@ URL ─► Crawler (once) ─► Site Model ─► check modules ─► scoring 
   (`backend/app/reports/plain.py`). The original technical detail, evidence tables and ready-made
   fixes sit under "Technical details for your web developer". Reports are rendered fresh from the
   database on each download, so older audits pick up wording changes.
+  The **engineer report** (`/api/audits/<id>/report.html?audience=engineer`, "Engineer report"
+  button on the audit page) is the same audit for the SEO team: every FAIL/WARNING in fix order
+  with check ids, impact, effort, root cause, all affected URLs and ready-made fixes, plus what
+  wasn't measured and what unblocks it, module runs, and the crawl, keyword and speed tables.
 
 The full list of checks is in [docs/CHECKS.md](docs/CHECKS.md). An example report produced from
 the bundled test site is in [docs/example-report.html](docs/example-report.html) and
