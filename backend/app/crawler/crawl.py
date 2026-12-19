@@ -448,7 +448,7 @@ class Crawler:
                     internal[t] += 1000  # check these first
         todo = [u for u, _ in internal.most_common(self.cfg.max_internal_link_checks)]
         sm_left = [u for u in sitemap_urls if u not in self.pages and u not in self.url_status
-                   and u not in internal][: self.cfg.sitemap_check_limit]
+                   and u not in internal and self.scope.is_internal(u)][: self.cfg.sitemap_check_limit]
         await self._check_many(todo + sm_left)
         await self._check_many([u for u, _ in external.most_common(self.cfg.max_external_link_checks)], 8)
 

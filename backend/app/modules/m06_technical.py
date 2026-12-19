@@ -276,7 +276,7 @@ class TechnicalAudit(CheckModule):
         broken_c, conflict = [], []
         for p in ok:
             c = p.canonical_target
-            if c and c != p.url:
+            if c and c != p.url and not p.canonical_is_mirror:  # another website's copy: tech.canonical_offsite
                 st = site.status_of(c)
                 if st is not None and (st.status != 200 or st.redirects):
                     ev = {"canonical": c, "canonical_status": st.status, "canonical_redirects": st.redirects}

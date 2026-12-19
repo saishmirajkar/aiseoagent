@@ -171,6 +171,8 @@ def test_canonical_pointing_to_another_website():
     assert off.items[0].evidence["canonical_host"] == "ex.vercel.app"
     assert "sitemap" in off.summary.lower()
     assert BASE + "/a" not in urls(r["tech.canonical_broken"])
+    s.url_status[mirror + "/a"] = UrlStatus(url=mirror + "/a", status=None, error="ProxyError")
+    assert BASE + "/a" not in urls(run(M, ctx(s))["tech.canonical_broken"])  # covered by canonical_offsite
 
 
 def test_offsite_sitemap_in_robots_only():
