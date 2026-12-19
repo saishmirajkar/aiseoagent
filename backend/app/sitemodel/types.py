@@ -1,6 +1,8 @@
 """The Site Model: everything the crawler learns, built once and shared by all modules."""
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -141,7 +143,18 @@ class PageData:
     @property
     def canonical_is_self(self) -> bool:
         c = self.canonical_target
-        return c is None or c == self.url
+        return c is None or c == self.url or self.canonical_is_mirror
+
+    @property
+    def canonical_is_mirror(self) -> bool:
+        """The canonical names this same page on another host (a staging or preview domain left in the template,
+        e.g. https://site.vercel.app/about on https://www.site.nz/about). The page is still audited as itself;
+        tech.canonical_offsite reports the canonical."""
+        c = self.canonical_target
+        if not c or c == self.url:
+            return False
+        a, b = urlsplit(c), urlsplit(self.url)
+        return a.netloc.lower() != b.netloc.lower() and (a.path or "/") == (b.path or "/") and a.query == b.query
 
     @property
     def indexable(self) -> bool:

@@ -88,6 +88,7 @@ Generated from the module registry (`scripts/gen_checks_doc.py`). Statuses: PASS
 | `tech.canonical_missing` | Missing canonical tag | Low | Low | Add a self-referencing <link rel="canonical"> to every indexable page. |
 | `tech.canonical_broken` | Canonical points to a non-200 URL | High | Low | Point the canonical at the live, final (200) version of the page. |
 | `tech.canonical_conflict` | Conflicting canonical signals | Med | Low | Keep exactly one canonical in <head>, consistent between HTML, HTTP header and rendered DOM. |
+| `tech.canonical_offsite` | Canonical points to another website | High | Low | Point every canonical (and the robots.txt Sitemap line) at this site's own live address. |
 | `tech.noindex_important` | Noindex on important pages | High | Low | Remove the noindex directive (meta robots or X-Robots-Tag) if the page should rank. |
 | `tech.hreflang` | Hreflang errors | Med | Med | Use valid ISO codes, include a self-reference, make every alternate link back, and point only at 200 canonical URLs. |
 | `tech.https` | HTTPS and HTTP→HTTPS redirect | High | Med | Serve the site over HTTPS and 301-redirect every HTTP URL to its HTTPS version. |
@@ -118,7 +119,7 @@ Generated from the module registry (`scripts/gen_checks_doc.py`). Statuses: PASS
 | `crawl.gsc_index_coverage` | Indexed vs not-indexed pages (Search Console) | High | Low | Review 'Crawled – currently not indexed' and 'Discovered – currently not indexed' URLs. |
 | `crawl.gsc_url_inspection` | URL Inspection for key pages (Search Console) | Med | Low | Fix issues reported for key pages. |
 
-## 8. Website Performance (Performance)
+## 8. Website Performance (Page speed)
 
 | Check ID | Check | Impact | Effort | Fix |
 |---|---|---|---|---|

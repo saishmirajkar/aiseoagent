@@ -154,3 +154,32 @@ def test_external_links_unverified_are_not_a_pass():
                           ext[2]: UrlStatus(ext[2], None, error="timeout")})
     r2 = run(M, ctx(s2))["tech.broken_external_links"]
     assert r2.status == Status.WARNING and r2.total == 2 and "1 could not be verified" in r2.summary
+
+
+def test_canonical_pointing_to_another_website():
+    mirror = "https://ex.vercel.app"
+    s = site([home(links=[link("/a"), link("/b")], canonical=mirror + "/", canonicals=[mirror + "/"]),
+              page("/a", canonical=mirror + "/a", canonicals=[mirror + "/a"]),
+              page("/b", canonical="https://www.ex.com/b", canonicals=["https://www.ex.com/b"])])
+    s.facts.robots = {"sitemaps": [mirror + "/sitemap.xml"]}
+    # Mirror pages are still analysed as indexable, so other checks don't pass vacuously.
+    assert s.pages[BASE + "/a"].canonical_is_self and s.pages[BASE + "/a"].canonical_is_mirror
+    r = run(M, ctx(s))
+    off = r["tech.canonical_offsite"]
+    assert off.status == Status.FAIL
+    assert urls(off) == {BASE + "/", BASE + "/a"}          # www variant of our own host is fine
+    assert off.items[0].evidence["canonical_host"] == "ex.vercel.app"
+    assert "sitemap" in off.summary.lower()
+    assert BASE + "/a" not in urls(r["tech.canonical_broken"])
+
+
+def test_offsite_sitemap_in_robots_only():
+    s = site([home()])
+    s.facts.robots = {"sitemaps": ["https://ex.vercel.app/sitemap.xml"]}
+    off = run(M, ctx(s))["tech.canonical_offsite"]
+    assert off.status != Status.PASS and off.items and "robots.txt" in off.items[0].url
+
+
+def test_canonical_on_own_subdomain_is_fine():
+    s = site([home(canonical="https://shop.ex.com/", canonicals=["https://shop.ex.com/"])])
+    assert run(M, ctx(s))["tech.canonical_offsite"].status == Status.PASS

@@ -93,6 +93,11 @@ class TechnicalAudit(CheckModule):
                   "Multiple or contradictory canonicals make search engines ignore all of them.",
                   "Keep exactly one canonical in <head>, consistent between HTML, HTTP header and rendered DOM.",
                   population="pages"),
+        CheckSpec("tech.canonical_offsite", "Canonical points to another website", H, L,
+                  "A canonical on another domain tells Google to index that domain instead of yours. It is usually a "
+                  "staging or preview address (e.g. *.vercel.app, *.netlify.app) left in the site template.",
+                  "Point every canonical (and the robots.txt Sitemap line) at this site's own live address.",
+                  population="pages"),
         CheckSpec("tech.noindex_important", "Noindex on important pages", H, L,
                   "Important pages with noindex cannot appear in search results.",
                   "Remove the noindex directive (meta robots or X-Robots-Tag) if the page should rank.",
@@ -297,6 +302,31 @@ class TechnicalAudit(CheckModule):
                                       summary="Canonical tags point at URLs that do not return 200"))
         out.append(self.by_population("tech.canonical_conflict", conflict, len(ok),
                                       summary="Pages send contradictory canonical signals"))
+
+        # canonicals (and the robots.txt sitemap) naming another website
+        own = site.facts.host.lower().removeprefix("www.")
+
+        def offsite(url: str) -> bool:
+            h = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+            return bool(h) and h != own and not h.endswith("." + own) and not own.endswith("." + h)
+
+        away = [FindingItem(p.url, {"canonical": p.canonical_target,
+                                    "canonical_host": urlsplit(p.canonical_target).hostname,
+                                    "where": "in the page's <head> (not visible on the page)"},
+                            generated_fix=html_tag_fix(f'<link rel="canonical" href="{esc_attr(p.url)}">'))
+                for p in ok if p.canonical_target and offsite(p.canonical_target)]
+        robots_sm = [u for u in (site.facts.robots or {}).get("sitemaps") or [] if offsite(u)]
+        hosts = sorted({str(i.evidence.get("canonical_host")) for i in away})
+        summary = f"Canonical tags point to another website ({', '.join(hosts)})" if hosts else \
+            "robots.txt lists a sitemap on another website"
+        if robots_sm:
+            summary += f"; robots.txt's Sitemap line also points there ({', '.join(robots_sm[:2])})" if hosts else \
+                f" ({', '.join(robots_sm[:2])})"
+            if not away:
+                away.append(FindingItem(f"{site.facts.origin}/robots.txt",
+                                        {"problem": "robots.txt Sitemap line points to another website",
+                                         "sitemaps": robots_sm}))
+        out.append(self.by_population("tech.canonical_offsite", away, len(ok), summary=summary))
 
         # noindex on important pages
         home = site.homepage

@@ -299,6 +299,14 @@ P: dict[str, dict[str, str]] = {
                                 "bad": "with conflicting 'main address' instructions",
                                 "why": "Mixed instructions make Google ignore them all.",
                                 "do": "Keep one clear instruction per page."},
+    "tech.canonical_offsite": {"t": "Your pages point Google to your own address",
+                               "bad": "whose hidden 'main address' tag (canonical) points to a different website",
+                               "why": "This tells Google to show the other address in search instead of yours, so "
+                                      "your own domain may not appear in Google at all. It usually happens when a "
+                                      "test or preview address is left in the site template.",
+                               "do": "Change the canonical tag (and the sitemap address in robots.txt) to your own "
+                                     "website address. It's usually one setting in the site template.",
+                               "who": DESIGNER},
     "tech.noindex_important": {"t": "Important pages hidden from Google",
                                "bad": "set to stay out of Google even though they look important",
                                "why": "These pages can never appear in Google results.",
