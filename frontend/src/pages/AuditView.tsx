@@ -108,14 +108,15 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
   return (
     <>
       <div className="card hero">
-        <div className="big">{a.scores?.overall ?? "–"}<small> / 100</small></div>
+        <div><div className="muted small" style={{ textTransform: "uppercase", fontWeight: 600 }}>Site health score</div>
+          <div className="big">{a.scores?.overall ?? "–"}<small> / 100</small></div>
+          <div className="muted small">Our checklist · not a Google ranking</div></div>
         <div>
           <div className="grade">{plain.grade?.label}</div>
           <div>{plain.grade?.sentence}</div>
           {plain.coverage_sentence && <div style={{ marginTop: 6 }}>🔍 {plain.coverage_sentence}</div>}
           <div className="muted small">
             {plain.counts_sentence}
-            {a.coverage != null && a.coverage < 100 && ` We could test ${a.coverage}% of what we look at; the rest needs extra access.`}
           </div>
           <div className="legend"><span>🔴 Needs fixing</span><span>🟠 Could be better</span><span>🟢 Looks good</span><span>⚪ Couldn't check</span></div>
         </div>
@@ -130,10 +131,17 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
           </tbody></table>
         </details>
       )}
-      <p className="muted small">
-        The score is like a health check: how many checks your site passed, weighted by how much each one matters.
-        It is not your position in Google.
-      </p>
+      <p className="score-note">ℹ️ {a.score_note ?? "This is our own checklist score, not a Google ranking."}</p>
+      {plain.checks && (
+        <>
+          <h2>What we checked</h2>
+          <p className="muted small">
+            ✅ <b>{plain.checks.completed}</b> checks completed ({plain.checks.completed_pct}% of those that apply) · ⏳ <b>{plain.checks.pending}</b> pending
+            {plain.checks.pending_by_kind?.length > 0 && `: ${plain.checks.pending_by_kind.map((k: any) => `${k.count} ${k.label.toLowerCase()}`).join(" · ")}`}.
+            Pending checks are not counted in the score.
+          </p>
+        </>
+      )}
 
       <h2>Meet your agents</h2>
       <div className="agents">
@@ -142,6 +150,7 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
             <b><span className="aicon">{ag.icon}</span>{ag.name}</b>
             <div className="muted small">{ag.job}</div>
             <span className={`pill p-${ag.tone}`}>{ag.verdict}</span>
+            {(ag as any).pending > 0 && (ag as any).done > 0 && <div className="muted small">{(ag as any).done} completed · {(ag as any).pending} pending</div>}
           </div>
         ))}
       </div>
@@ -156,10 +165,10 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
       ) : <p className="muted">Nothing urgent. Well done!</p>}
       {plain.access?.length > 0 && (
         <>
-          <h2>What we couldn't check, and what's needed</h2>
-          <p className="muted small">Not counted in the score. Most need a free Google tool connected or a setting switched on.</p>
+          <h2>Pending checks and what they need</h2>
+          <p className="muted small">Not counted in the score.</p>
           {plain.access.map((g: any) => (
-            <div key={g.need} className="card"><b>⚪ {g.need}</b><div className="muted small">{g.checks.join(" · ")}</div></div>
+            <div key={g.need} className="card"><div className="muted small">{g.kind_label}</div><b>⏳ {g.need}</b><div className="muted small">{g.checks.join(" · ")}</div></div>
           ))}
         </>
       )}

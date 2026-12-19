@@ -1,0 +1,23 @@
+{# Completed vs pending checks: shown near the top so the score is read against what was actually checked #}
+{% set c = plain.checks %}
+{% if c %}
+<h2 id="what-we-checked">What we checked</h2>
+<p class="lead">The score only counts the checks we completed. The rest are pending: they are listed here with what each one needs, and they are not counted for or against you.</p>
+<div class="checks-split">
+  <div class="card done"><div class="num">✅ {{ c.completed }}</div><b>Checks completed</b>
+    <div class="muted small">{{ c.completed_pct }}% of the checks that apply to your site{% if c.not_applicable %} · {{ c.not_applicable }} more don't apply to it{% endif %}</div></div>
+  <div class="card pend"><div class="num">⏳ {{ c.pending }}</div><b>Checks pending</b>
+    <div class="muted small">{% for k in c.pending_by_kind %}{{ k.count }} {{ k.label|lower }}{% if not loop.last %} · {% endif %}{% else %}None: every check that applies was completed.{% endfor %}</div></div>
+</div>
+<div class="scroll"><table class="agent-status"><thead><tr><th>Agent</th><th class="num">Completed</th><th class="num">Pending</th><th>Status</th></tr></thead><tbody>
+{% for a in c.agents %}<tr><td>{{ a.icon }} {{ a.name }}</td><td class="num">{{ a.done }}</td><td class="num">{{ a.pending }}</td>
+<td>{% if a.state == 'complete' %}<span class="pill p-PASS">All checks completed</span>{% elif a.state == 'partial' %}<span class="pill p-WARNING">Partly completed</span> <span class="muted small">{{ a.pending_label }}</span>{% elif a.state == 'planned' %}<span class="pill">Coming in a later update</span>{% else %}<span class="pill">{{ a.pending_label }}</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% if c.groups %}
+<h3 style="margin-top:18px">Pending checks and what they need</h3>
+{% for g in c.groups %}
+<div class="card issue"><div class="muted small">{{ g.kind_label }}</div><h3>⏳ {{ g.need }}</h3>
+  <p class="muted small" style="margin:4px 0 0">{{ g.checks|join(' · ') }}</p></div>
+{% endfor %}
+{% endif %}
+{% endif %}

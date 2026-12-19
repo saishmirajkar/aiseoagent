@@ -24,6 +24,7 @@ export default function Login({ configured, onDone }: { configured: boolean; onD
   return (
     <div className="wrap narrow">
       <h1>Sign in</h1>
+      <p className="beta-note"><b>SEO Inspector is in beta.</b> Findings are automated and some checks are still waiting for their data integrations.</p>
       {!configured && (
         <p className="error">ADMIN_PASSWORD is not set. Add it in Replit Secrets and restart the app.</p>
       )}

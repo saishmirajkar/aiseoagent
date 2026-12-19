@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Engineer report – {{ audit.domain }}</title>
+<title>Engineer report (beta) – {{ audit.domain }}</title>
 {% include "_style.html.j2" %}
 <style>
 .stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:12px 0}
@@ -18,13 +18,14 @@ a{color:var(--accent)}
 </style>
 </head>
 <body><div class="wrap">
+{% include "_beta.html.j2" %}
 
 <h1>Engineer report: {{ audit.domain }}</h1>
 <p class="lead">{{ audit.url }} · audit #{{ audit.id }} · {{ (audit.finished_at or generated_at)[:16]|replace('T', ' ') }} UTC · {{ generator }}</p>
 
 <div class="stats">
-  <div class="card stat"><b>{{ scores.overall if scores.overall is not none else "–" }}</b><span>Overall score / 100</span></div>
-  <div class="card stat"><b>{{ coverage if coverage is not none else "–" }}%</b><span>Coverage (checks measured)</span></div>
+  <div class="card stat"><b>{{ scores.overall if scores.overall is not none else "–" }}</b><span>Checklist score / 100 (not a Google metric)</span></div>
+  <div class="card stat"><b>{{ plain.checks.completed }} / {{ plain.checks.completed + plain.checks.pending }}</b><span>Checks completed ({{ coverage if coverage is not none else "–" }}% weighted coverage)</span></div>
   <div class="card stat"><b class="bad">{{ status_counts.get('FAIL', 0) }}</b><span>FAIL</span></div>
   <div class="card stat"><b class="warn">{{ status_counts.get('WARNING', 0) }}</b><span>WARNING</span></div>
   <div class="card stat"><b class="ok">{{ status_counts.get('PASS', 0) }}</b><span>PASS</span></div>
@@ -34,6 +35,8 @@ a{color:var(--accent)}
 <table><thead><tr><th>Category</th><th class="num">Score</th><th class="num">Coverage</th></tr></thead><tbody>
 {% for key, c in (scores.categories or {}).items() %}<tr><td>{{ category_labels.get(key, key) }}</td><td class="num">{{ c.score if c.score is not none else '–' }}</td><td class="num">{{ c.coverage }}%</td></tr>{% endfor %}
 </tbody></table>
+<p class="score-note">ℹ️ {{ score_note }} When talking to the client, call it the site health score and keep it apart from rankings and traffic.</p>
+{% if plain.checks.pending_by_kind %}<p class="small"><b>Pending checks:</b> {% for k in plain.checks.pending_by_kind %}{{ k.count }} {{ k.label|lower }}{% if not loop.last %} · {% endif %}{% endfor %}. Details under <a href="#not-measured">Not measured</a>.</p>{% endif %}
 {% if plain.coverage_sentence %}<p class="muted small">{{ plain.coverage_sentence }}</p>{% endif %}
 {% if audit.input %}<p class="muted small">Inputs: {% for k, v in audit.input.items() if v and k != 'url' %}{{ k }}=<code>{{ v|join(', ') if v is iterable and v is not string else v }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 
@@ -61,10 +64,10 @@ a{color:var(--accent)}
 {% endfor %}
 
 {% if not_checked %}
-<h2>Not measured ({{ not_checked|length }})</h2>
-<p class="lead">Excluded from the score. The “Unblock with” column is what to set up (keys and access go in Replit Secrets).</p>
-<div class="scroll"><table><thead><tr><th>Check</th><th>Agent</th><th>Reason</th><th>Unblock with</th></tr></thead><tbody>
-{% for f in not_checked|sort(attribute='check_id') %}<tr><td>{{ f.title }}<div class="muted small"><code>{{ f.check_id }}</code></div></td><td>{{ f.agent }}</td><td class="small">{{ f.reason or '' }}</td><td class="small">{{ f.reason|plain_reason }}</td></tr>{% endfor %}
+<h2 id="not-measured">Not measured ({{ not_checked|length }})</h2>
+<p class="lead">Excluded from the score. “Pending integration” means a data service or account still has to be connected (keys and access go in Replit Secrets); the other kinds need audit details, more public data, a re-run, or a later agent.</p>
+<div class="scroll"><table><thead><tr><th>Check</th><th>Agent</th><th>Kind</th><th>Reason</th><th>Unblock with</th></tr></thead><tbody>
+{% for f in not_checked|sort(attribute='check_id') %}<tr><td>{{ f.title }}<div class="muted small"><code>{{ f.check_id }}</code></div></td><td>{{ f.agent }}</td><td class="small">{{ f.reason|pending_kind }}</td><td class="small">{{ f.reason or '' }}</td><td class="small">{{ f.reason|plain_reason }}</td></tr>{% endfor %}
 </tbody></table></div>
 {% endif %}
 

@@ -100,3 +100,12 @@
   .p-grid.c2 { grid-template-columns: 1fr; }
   .p-area { grid-template-columns: 110px 1fr 36px; }
 }
+/* beta labelling and pending checks */
+.p-beta { background: color-mix(in srgb, var(--p-amber) 12%, transparent); border: 1px solid color-mix(in srgb, var(--p-amber) 40%, transparent);
+  border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 14px; }
+.p-beta b { display: inline-block; background: var(--p-amber); color: #fff; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  border-radius: 99px; padding: 1px 8px; margin-right: 6px; vertical-align: 1px; }
+.p-beta-tag { align-self: flex-start; margin: -6px 0 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--p-amber); border: 1px solid var(--p-amber); border-radius: 99px; padding: 1px 8px; }
+.p-tier.pending { border-top-color: var(--p-muted); }
+.p-pill.pending { color: var(--p-amber); background: color-mix(in srgb, var(--p-amber) 16%, transparent); }

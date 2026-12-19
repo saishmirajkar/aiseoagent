@@ -279,10 +279,10 @@ def _post_checkup_update(audit_id: int, site_id: int, score: float | None) -> No
     if score is None:
         title = "New website check-up finished"
     elif before is None:
-        title = f"First website check-up finished: health score {round(score)}/100"
+        title = f"First website check-up finished: site health score {round(score)}/100"
     else:
         diff = round(score - before)
         trend = f"up {diff}" if diff > 0 else f"down {-diff}" if diff < 0 else "unchanged"
-        title = f"New website check-up finished: health score {round(score)}/100 ({trend} since last time)"
+        title = f"New website check-up finished: site health score {round(score)}/100 ({trend} since last time)"
     body = f"{counts.get('FAIL', 0)} things need fixing and {counts.get('WARNING', 0)} could be better."
     add_update(site_id, "audit", title, body, audit_id, "SEO agents")

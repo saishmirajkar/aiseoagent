@@ -59,6 +59,18 @@ URL ─► Crawler (once) ─► Site Model ─► check modules ─► scoring 
   button on the audit page) is the same audit for the SEO team: every FAIL/WARNING in fix order
   with check ids, impact, effort, root cause, all affected URLs and ready-made fixes, plus what
   wasn't measured and what unblocks it, module runs, and the crawl, keyword and speed tables.
+* **How results are framed** (from SEO expert review):
+  * **Beta.** The client report, engineer report, client dashboard, login page and app header all
+    say the platform is in beta (`BETA` in `reports/plain.py`).
+  * **Completed vs pending checks.** "What we checked" sits right under the score in the client
+    report and dashboard: checks completed, checks pending, and per agent how many of each. Pending
+    checks are grouped by what they need: pending integration (a data service, key or account still
+    to connect), more audit details, not enough public data yet, couldn't run this time, or an agent
+    coming later (`reason_kind`, `check_summary`). Pending checks are never counted in the score.
+  * **The score is not a Google metric.** It is called the *site health score*, labelled "our
+    checklist · not a Google ranking" wherever it appears, and explained next to the number
+    (`SCORE_NOTE`). The grade wording describes how the site did on our checks, not its Google
+    position, and the speed category is labelled "Page speed" rather than "Performance".
 
 The full list of checks is in [docs/CHECKS.md](docs/CHECKS.md). An example report produced from
 the bundled test site is in [docs/example-report.html](docs/example-report.html) and

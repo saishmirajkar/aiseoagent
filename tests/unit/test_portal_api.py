@@ -52,6 +52,9 @@ def test_owner_sees_only_their_site_and_no_engineer_tools(client):  # noqa: F811
     assert [f["check_id"] for f in d["results"]["fix"]] == ["tech.broken_internal_links"]
     assert d["results"]["better"][0]["low_priority"] is True and d["results"]["good"]["count"] == 1
     assert d["top_fixes"][0]["status"] == "todo" and d["top_fixes"][0]["status_label"] == "To do"
+    assert d["beta"]["label"] == "Beta" and "not a Google ranking" in d["score_note"]
+    assert d["checks"]["completed"] == 3 and d["checks"]["pending"] == 0
+    assert all("done" in t and "pending" in t for t in d["team"])
     assert client.get(f"/api/portal/sites/{other}").status_code == 404  # someone else's site
     for url in ("/api/audits", "/api/accounts", "/api/settings"):
         assert client.get(url).status_code == 403, url

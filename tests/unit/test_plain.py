@@ -130,3 +130,50 @@ def test_small_samples_are_disclosed_and_never_site_wide_failures():
     full = CheckResult(spec=spec, status=Status.FAIL, summary="x", affected=2, total=10)
     m.with_sample(full, 10, 10)
     assert full.status == Status.FAIL and full.summary == "x"
+
+
+def test_pending_checks_are_classified_by_what_they_need():
+    from app.reports.plain import PENDING_KINDS, reason_kind
+    cases = {
+        "Google Maps data not configured: add the DATAFORSEO_LOGIN secrets": "integration",
+        "PageSpeed Insights failed for every URL: HTTP 403: Permission denied on the service.": "integration",
+        "Anthropic API key not configured (add the ANTHROPIC_API_KEY secret)": "integration",
+        "Requires Google Search Console access.": "integration",
+        "No business name to search for": "details",
+        # a competitor check that failed on the network is a one-off, not missing audit details
+        "Couldn't get comparable data for the competitors (their homepages couldn't be fetched)": "this_run",
+        "Low authority (outside top 1,000,000): the free Common Crawl ranking": "no_data",
+        "Agent not built yet": "planned",
+        None: "this_run",
+    }
+    for reason, kind in cases.items():
+        assert reason_kind(reason) == kind, reason
+    assert set(PENDING_KINDS) == {"integration", "details", "this_run", "no_data", "planned"}
+
+
+def test_check_summary_and_agent_states():
+    from app.reports.plain import check_summary
+    maps = "Google Maps data not configured"
+    fs = [_f(module="technical", status="PASS"), _f(module="technical", status="FAIL", affected=2, total=9),
+          _f(module="technical", status="NOT_CHECKED", reason="timed out"),
+          _f(module="gbp", check_id="gbp.listing", status="NOT_CHECKED", reason=maps),
+          _f(module="gbp", check_id="gbp.hours", status="NOT_CHECKED", reason=maps),
+          _f(module="schema", status="N/A")]
+    agents = agent_summaries([{**f, **plain_fields(f)} for f in fs], ["technical", "gbp", "schema"])
+    by = {a["key"]: a for a in agents}
+    assert (by["technical"]["done"], by["technical"]["pending"], by["technical"]["state"]) == (2, 1, "partial")
+    assert by["gbp"]["state"] == "pending" and by["gbp"]["verdict"] == "Pending integration"
+    c = check_summary(fs, agents)
+    assert (c["completed"], c["pending"], c["not_applicable"], c["completed_pct"]) == (2, 3, 1, 40)
+    assert [(k["kind"], k["count"]) for k in c["pending_by_kind"]] == [("integration", 2), ("this_run", 1)]
+    assert c["groups"][0]["kind_label"] == "Pending integration" and len(c["groups"][0]["checks"]) == 2
+
+
+def test_score_words_never_claim_a_google_ranking():
+    from app.reports.plain import BETA, SCORE_NOTE, counts_sentence
+    assert "not a Google ranking" in SCORE_NOTE and "beta" in BETA["note"].lower()
+    for s in (None, 95, 80, 60, 20):
+        g = grade(s)
+        assert "rank" not in (g["label"] + g["sentence"]).lower()
+    s = counts_sentence({"PASS": 5, "FAIL": 1, "WARNING": 2, "NOT_CHECKED": 4})
+    assert s.startswith("We completed 8 checks") and "4 more are still pending" in s and "not counted in the score" in s

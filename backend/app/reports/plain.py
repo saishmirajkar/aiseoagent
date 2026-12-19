@@ -611,38 +611,78 @@ P: dict[str, dict[str, str]] = {
                              "do": "Use one founding year and one experience figure everywhere. If it's an animated counter, ask your designer to put the final number in the page code."},
 }
 
-# NOT_CHECKED reasons in plain words (first match wins); the original reason stays in the technical details
+# NOT_CHECKED reasons in plain words (first match wins), with what kind of gap it is:
+#   integration – a data service or account still has to be connected; details – the audit needs more input;
+#   planned – the agent isn't built yet; no_data – nothing public to measure yet; this_run – a one-off failure.
+# The original reason stays in the technical details.
 _REASONS = [
-    (r"DataForSEO rejected", "The DataForSEO login saved in Settings was rejected; it needs checking."),
+    (r"DataForSEO rejected", "The DataForSEO login saved in Settings was rejected; it needs checking.", "integration"),
     (r"Google Maps data not configured", "Needs the Google Maps data service (DataForSEO or Google Places) to be "
-                                         "set up in Settings."),
-    (r"Google Places (doesn't|returns only)", "Needs the fuller Google Maps data service (DataForSEO) to check this."),
-    (r"Needs DataForSEO", "Needs the DataForSEO data service to be set up in Settings."),
-    (r"No business name", "Needs the business's name in the audit details."),
-    (r"not built yet", "This agent is still being built and will join in a later update."),
-    (r"Search Console", "Needs access to your Google Search Console account (a free Google tool). Your developer can connect it."),
-    (r"Analytics", "Needs access to your Google Analytics account."),
+                                         "set up in Settings.", "integration"),
+    (r"Google Places (doesn't|returns only)", "Needs the fuller Google Maps data service (DataForSEO) to check this.",
+     "integration"),
+    (r"Needs DataForSEO", "Needs the DataForSEO data service to be set up in Settings.", "integration"),
+    (r"No business name", "Needs the business's name in the audit details.", "details"),
+    (r"not built yet", "This agent is still being built and will join in a later update.", "planned"),
+    (r"Search Console", "Needs access to your Google Search Console account (a free Google tool). Your developer can "
+                        "connect it.", "integration"),
+    (r"Analytics", "Needs access to your Google Analytics account.", "integration"),
     (r"ANTHROPIC_API_KEY|manual AI mode|LLM|AI analysis|Could not generate prompts|Anthropic",
-     "Needs the AI assistant to be switched on in Settings."),
-    (r"BRAVE_API_KEY|Search provider", "Needs the web search service to be set up in Settings."),
-    (r"PAGESPEED|PageSpeed API", "Needs Google's free speed-test service to be set up in Settings."),
+     "Needs the AI assistant to be switched on in Settings.", "integration"),
+    (r"BRAVE_API_KEY|Search provider", "Needs the web search service to be set up in Settings.", "integration"),
+    (r"PageSpeed.*(403|[Pp]ermission denied|API key|not been used|disabled)",
+     "The key saved for Google's speed-test service doesn't have access to it yet; it needs the PageSpeed Insights "
+     "API switched on for that key.", "integration"),
+    (r"PAGESPEED|PageSpeed API", "Needs Google's free speed-test service to be set up in Settings.", "integration"),
+    (r"Low authority|outside top", "Your site is too new or small to appear in the free authority ranking; a "
+                                   "backlink data service would measure it.", "no_data"),
     (r"Colab|Common Crawl|Authority table|inlinks|imported",
-     "Needs the full list of linking websites, which comes from a periodic data import."),
-    (r"[Cc]ompetitor", "Add your competitors' websites when you start an audit to unlock this."),
+     "Needs the full list of linking websites, which comes from a periodic data import.", "integration"),
     (r"could not be verified|could be fetched|couldn't be fetched|network|unreachable|blocked|timed? ?out",
-     "We couldn't reach the other websites needed for this check. It usually works on the next run."),
+     "We couldn't reach the other websites needed for this check. It usually works on the next run.", "this_run"),
+    (r"[Cc]ompetitor", "Add your competitors' websites when you start an audit to unlock this.", "details"),
     (r"real-user|field data|CrUX|not enough (data|traffic)",
-     "Google doesn't have enough visitor data for your site yet, so this can't be measured."),
-    (r"[Nn]ot enough|[Nn]o .*found|snippets", "There wasn't enough public information to judge this."),
-    (r"[Bb]udget", "This audit's spending limit was reached before this check ran."),
+     "Google doesn't have enough visitor data for your site yet, so this can't be measured.", "no_data"),
+    (r"[Nn]ot enough|[Nn]o .*found|snippets", "There wasn't enough public information to judge this.", "no_data"),
+    (r"[Bb]udget", "This audit's spending limit was reached before this check ran.", "this_run"),
 ]
+_DEFAULT_REASON = ("We couldn't check this automatically this time.", "this_run")
+
+# how each kind of gap is named wherever completed and pending checks are listed (most actionable first)
+PENDING_KINDS = {
+    "integration": "Pending integration",
+    "details": "Needs more audit details",
+    "this_run": "Couldn't run this time",
+    "no_data": "Not enough public data yet",
+    "planned": "Agent coming in a later update",
+}
+
+BETA = {"label": "Beta",
+        "note": "SEO Inspector is in beta. The findings are automated: some checks are still waiting for their data "
+                "integrations, and results can change as we improve the agents. Your SEO team reviews findings "
+                "before changing anything on your website."}
+
+SCORE_NAME = "Site health score"
+SCORE_NOTE = ("This is our own checklist score, not a Google ranking, a Google score or a traffic figure (Google "
+              "doesn't publish a score like this). It shows how many of the checks we completed your site passes, "
+              "weighted by how much each one matters. Checks still pending are left out, so the score can change "
+              "as more checks are connected.")
+
+
+def _reason(reason: str | None) -> tuple[str, str]:
+    for rx, text, kind in _REASONS:
+        if reason and re.search(rx, reason):
+            return text, kind
+    return _DEFAULT_REASON
 
 
 def plain_reason(reason: str | None) -> str:
-    for rx, text in _REASONS:
-        if reason and re.search(rx, reason):
-            return text
-    return "We couldn't check this automatically this time."
+    return _reason(reason)[0]
+
+
+def reason_kind(reason: str | None) -> str:
+    """integration / details / planned / no_data / this_run (see PENDING_KINDS)."""
+    return _reason(reason)[1]
 
 
 def agent_of(module: str) -> dict[str, str]:
@@ -650,16 +690,21 @@ def agent_of(module: str) -> dict[str, str]:
 
 
 def grade(score: float | None) -> dict[str, str]:
+    """Words for the checklist score. They describe how the site did on our checks, never a Google position."""
     if score is None:
-        return {"label": "Not enough data", "sentence": "We couldn't measure enough of your site to give a score."}
+        return {"label": "Not enough data", "sentence": "We couldn't complete enough checks to give a score."}
     if score >= 90:
-        return {"label": "Excellent", "sentence": "Your website is in great shape. Only small improvements are left."}
+        return {"label": "Excellent",
+                "sentence": "Your website passes almost all of the checks we completed. Only small improvements are left."}
     if score >= 75:
         return {"label": "Good, with some fixes needed",
-                "sentence": "The basics are in place, but several problems are holding your website back in Google."}
+                "sentence": "The basics are in place, but several issues we found can make your website harder to "
+                            "find on Google."}
     if score >= 50:
-        return {"label": "Needs work", "sentence": "Your website has a number of problems that make it harder to find on Google."}
-    return {"label": "Needs a lot of work", "sentence": "Your website has serious problems that stop many customers from finding it."}
+        return {"label": "Needs work", "sentence": "We found a number of issues that make your website harder to find "
+                                                   "on Google."}
+    return {"label": "Needs a lot of work", "sentence": "We found serious issues that stop many customers from "
+                                                        "finding your website."}
 
 
 def _found(d: dict[str, Any], spec: dict[str, str], population: str | None) -> str:
@@ -797,12 +842,38 @@ def coverage_table(crawl: dict) -> list[dict[str, Any]]:
 def access_groups(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """NOT_CHECKED findings grouped by what is needed to check them (planned agents last)."""
     groups: dict[str, list[str]] = {}
+    kinds: dict[str, str] = {}
     for f in findings:
         if f["status"] != "NOT_CHECKED":
             continue
-        groups.setdefault(plain_reason(f.get("reason")), []).append(f.get("plain_title") or f["title"])
-    later = "This agent is still being built and will join in a later update."
-    return [{"need": k, "checks": v} for k, v in sorted(groups.items(), key=lambda kv: (kv[0] == later, -len(kv[1])))]
+        need, kind = _reason(f.get("reason"))
+        groups.setdefault(need, []).append(f.get("plain_title") or f["title"])
+        kinds[need] = kind
+    order = list(PENDING_KINDS)
+    return [{"need": k, "checks": v, "kind": kinds[k], "kind_label": PENDING_KINDS[kinds[k]]}
+            for k, v in sorted(groups.items(), key=lambda kv: (order.index(kinds[kv[0]]), -len(kv[1])))]
+
+
+def check_summary(findings: list[dict[str, Any]], agents: list[dict[str, Any]]) -> dict[str, Any]:
+    """Which checks were completed and which are still pending, and why: shown near the top of every report so
+    nobody reads the score as covering more than it does."""
+    done = [f for f in findings if f["status"] in ("PASS", "FAIL", "WARNING")]
+    pending = [f for f in findings if f["status"] == "NOT_CHECKED"]
+    by_kind: dict[str, int] = {}
+    for f in pending:
+        k = reason_kind(f.get("reason"))
+        by_kind[k] = by_kind.get(k, 0) + 1
+    measured = len(done) + len(pending)
+    return {
+        "completed": len(done), "pending": len(pending), "not_applicable": sum(f["status"] == "N/A" for f in findings),
+        "total": len(findings), "completed_pct": round(100 * len(done) / measured) if measured else 0,
+        "pending_by_kind": [{"kind": k, "label": PENDING_KINDS[k], "count": by_kind[k]}
+                            for k in PENDING_KINDS if by_kind.get(k)],
+        "groups": access_groups(findings),
+        "agents": [{"key": a["key"], "name": a["name"], "icon": a["icon"], "done": a["done"],
+                    "pending": a["pending"], "state": a["state"], "pending_label": a["pending_label"]}
+                   for a in agents],
+    }
 
 
 def plain_fields(d: dict[str, Any], population: str | None = None) -> dict[str, Any]:
@@ -841,8 +912,16 @@ def agent_summaries(findings: list[dict[str, Any]], module_order: list[str]) -> 
         a = agent_of(key)
         n = {s: sum(1 for f in fs if f["status"] == s) for s in ("FAIL", "WARNING", "PASS", "NOT_CHECKED", "N/A")}
         planned = all("not built yet" in (f.get("reason") or "") for f in fs)
+        done = n["FAIL"] + n["WARNING"] + n["PASS"]
+        pend_kinds = [reason_kind(f.get("reason")) for f in fs if f["status"] == "NOT_CHECKED"]
+        kind_order = list(PENDING_KINDS)  # ties go to the most actionable kind
+        main_kind = max(set(pend_kinds), key=lambda k: (pend_kinds.count(k), -kind_order.index(k))) if pend_kinds else None
+        state = "planned" if planned else "pending" if not done and pend_kinds else \
+            "partial" if pend_kinds else "complete"
         if planned:
             verdict, tone = "Coming in a later update", "NA"
+        elif state == "pending":
+            verdict, tone = PENDING_KINDS[main_kind], "NOT_CHECKED"
         elif n["FAIL"]:
             verdict, tone = _things(n["FAIL"], "to fix") + (f", {n['WARNING']} to improve" if n["WARNING"] else ""), "FAIL"
         elif n["WARNING"]:
@@ -854,14 +933,17 @@ def agent_summaries(findings: list[dict[str, Any]], module_order: list[str]) -> 
         order = {"FAIL": 0, "WARNING": 1, "PASS": 2, "NOT_CHECKED": 3, "N/A": 4}
         out.append({"key": key, "name": a["name"], "icon": a["icon"], "job": a["job"], "who": a["who"],
                     "verdict": verdict, "tone": tone, "counts": n, "planned": planned,
+                    "done": done, "pending": len(pend_kinds), "state": state,
+                    "pending_label": PENDING_KINDS[main_kind] if main_kind else None,
                     "findings": sorted(fs, key=lambda f: (order.get(f["status"], 9), -(f.get("priority") or 0)))})
     return out
 
 
 def counts_sentence(counts: dict[str, int]) -> str:
-    total = sum(counts.values())
-    parts = [f"{counts.get('PASS', 0)} look good", f"{counts.get('FAIL', 0)} need fixing",
-             f"{counts.get('WARNING', 0)} could be better"]
+    done = counts.get("PASS", 0) + counts.get("FAIL", 0) + counts.get("WARNING", 0)
+    out = (f"We completed {done} checks: {counts.get('PASS', 0)} look good, {counts.get('FAIL', 0)} need fixing, "
+           f"{counts.get('WARNING', 0)} could be better.")
     if counts.get("NOT_CHECKED"):
-        parts.append(f"{counts['NOT_CHECKED']} couldn't be checked yet")
-    return f"Our agents ran {total} checks: " + ", ".join(parts) + "."
+        out += (f" {counts['NOT_CHECKED']} more are still pending (listed under \"What we checked\") and are not "
+                "counted in the score.")
+    return out

@@ -84,7 +84,7 @@ export interface Agent {
 export const CATEGORY_LABELS: Record<string, string> = {
   technical: "Technical",
   onpage: "On-page",
-  performance: "Performance",
+  performance: "Page speed",
   schema: "Schema",
   offpage: "Off-page",
   local: "Local",

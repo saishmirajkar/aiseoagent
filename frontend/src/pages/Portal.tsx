@@ -12,14 +12,19 @@ type Dash = {
   coverage?: string; areas?: { key: string; label: string; score: number }[];
   results?: { good: { count: number; examples: string[] }; fix: Item[]; better: Item[] };
   top_fixes?: Fix[]; speed?: any; searches?: { search: string; monthly_searches?: number | null; measured: boolean }[];
-  team?: { name: string; icon: string; job: string; verdict: string; tone: string; planned: boolean }[];
+  team?: { name: string; icon: string; job: string; verdict: string; tone: string; planned: boolean;
+    done?: number; pending?: number; state?: string; pending_label?: string | null }[];
+  beta?: { label: string; note: string }; score_name?: string; score_note?: string;
+  checks?: { completed: number; pending: number; completed_pct: number;
+    pending_by_kind: { kind: string; label: string; count: number }[];
+    groups: { kind: string; kind_label: string; need: string; for: string[]; more: number }[] };
   needs?: { what: string; for: string[] }[];
   updates: { id: number; kind: string; title: string; body?: string | null; author?: string | null; at: string }[];
   history: { audit_id: number; at: string | null; score: number | null }[];
 };
 
 const NAV = [
-  ["hero", "🏠", "SEO Center"], ["health", "🩺", "Web Health"], ["fixes", "🔧", "Top Fixes"], ["items", "📋", "All Items"],
+  ["hero", "🏠", "SEO Center"], ["health", "🩺", "Web Health"], ["checked", "✅", "What We Checked"], ["fixes", "🔧", "Top Fixes"], ["items", "📋", "All Items"],
   ["speed", "⚡", "Speed"], ["searches", "🔎", "What Customers Search"], ["team", "🤖", "AI Team"],
   ["needs", "🙋", "What We Need"], ["updates", "📰", "Updates"],
 ];
@@ -49,7 +54,7 @@ function Spark({ history }: { history: Dash["history"] }) {
   const d = pts.map((p, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)},${y(p.score as number).toFixed(1)}`).join(" ");
   return (
     <svg className="p-spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" role="img"
-      aria-label={`Health score over ${pts.length} check-ups, from ${pts[0].score} to ${pts[pts.length - 1].score}`}>
+      aria-label={`Site health score over ${pts.length} check-ups, from ${pts[0].score} to ${pts[pts.length - 1].score}`}>
       <path d={d} fill="none" stroke="var(--p-orange)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -90,6 +95,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
           <div className="mark">{brand.split(" ")[0]}</div>
           <div className="txt"><b>{brand.split(" ").slice(1).join(" ") || "SEO"}</b>SEO Intelligence Center</div>
         </div>
+        <div className="p-beta-tag" title="This platform is in beta">Beta</div>
         {NAV.map(([id, ic, label]) => (
           <a key={id} className="nav" href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`p-${id}`)?.scrollIntoView({ behavior: "smooth" }); }}>
             <span aria-hidden>{ic}</span>{label}
@@ -103,6 +109,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
 
       <main className="p-main">
         {preview && <div className="p-preview">Engineer preview: this is exactly what the site owner sees.</div>}
+        <div className="p-beta" role="note"><b>Beta</b> {dash?.beta?.note ?? "This platform is in beta. Findings are automated, some checks are still waiting for their data integrations, and results can change as we improve the agents."}</div>
         {err && <p className="error">{err}</p>}
         {sites && sites.length > 1 && (
           <div className="p-sites">
@@ -125,10 +132,14 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
               ) : (
                 <div className="p-grid c4">
                   <a href="#health" className="p-card p-stat" onClick={(e) => { e.preventDefault(); document.getElementById("p-health")?.scrollIntoView({ behavior: "smooth" }); }}>
-                    <div className="n" style={{ color: colour(h?.score) }}>{h?.score != null ? Math.round(h.score) : "–"}</div><div className="l">Health score</div>
+                    <div className="n" style={{ color: colour(h?.score) }}>{h?.score != null ? Math.round(h.score) : "–"}</div><div className="l">Site health score</div>
+                    <div className="p-kicker">Our checklist · not a Google ranking</div>
                   </a>
                   <div className="p-card p-stat"><div className="n">{h?.pages_checked ?? "–"}</div><div className="l">Pages checked</div></div>
-                  <div className="p-card p-stat"><div className="n">{h?.checks_run ?? "–"}</div><div className="l">Checks run</div></div>
+                  <a href="#checked" className="p-card p-stat" onClick={(e) => { e.preventDefault(); document.getElementById("p-checked")?.scrollIntoView({ behavior: "smooth" }); }}>
+                    <div className="n">{h?.checks_run ?? "–"}</div><div className="l">Checks completed</div>
+                    {dash.checks && dash.checks.pending > 0 && <div className="p-kicker">{dash.checks.pending} more pending</div>}
+                  </a>
                   <div className="p-card p-stat"><div className="n">{h?.items_found ?? "–"}</div><div className="l">Items found</div></div>
                 </div>
               )}
@@ -153,7 +164,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
 
                 <section className="p-sec" id="p-health">
                   <h2>Website health by area</h2>
-                  <p className="sub">Like a check-up at the doctor: how many checks your site passes, weighted by how much each matters. It is not your position in Google.</p>
+                  <p className="sub">{dash.score_note ?? "This is our own checklist score, not a Google ranking or a Google score."}</p>
                   <div className="p-grid c2">
                     <div className="p-card">
                       {(dash.areas || []).map((a) => (
@@ -173,6 +184,30 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
                     </div>
                   </div>
                 </section>
+
+                {dash.checks && (
+                  <section className="p-sec" id="p-checked">
+                    <h2>What we checked</h2>
+                    <p className="sub">The score only counts the checks we completed. Pending checks aren't counted for or against you; here is what each one still needs.</p>
+                    <div className="p-grid c2">
+                      <div className="p-card p-tier good"><div className="n">{dash.checks.completed}</div><div className="h">✅ Checks completed</div>
+                        <div className="d">{dash.checks.completed_pct}% of the checks that apply to your site</div></div>
+                      <div className="p-card p-tier pending"><div className="n">{dash.checks.pending}</div><div className="h">⏳ Checks pending</div>
+                        <div className="d">{dash.checks.pending_by_kind.length ? dash.checks.pending_by_kind.map((k) => `${k.count} ${k.label.toLowerCase()}`).join(" · ") : "None: every check that applies was completed."}</div></div>
+                    </div>
+                    {dash.checks.groups.length > 0 && (
+                      <div className="p-card" style={{ marginTop: 14 }}>
+                        {dash.checks.groups.map((g) => (
+                          <details key={g.need} className="p-item">
+                            <summary><span className={`p-pill ${g.kind === "integration" ? "pending" : "todo"}`}>{g.kind_label}</span>
+                              <span>{g.need}</span></summary>
+                            <div className="body"><div>{g.for.join(" · ")}{g.more ? ` · and ${g.more} more` : ""}</div></div>
+                          </details>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                )}
 
                 <section className="p-sec" id="p-fixes">
                   <h2>Your top fixes, in order</h2>
@@ -259,7 +294,8 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
                     {(dash.team || []).map((t) => (
                       <div key={t.name} className="p-card p-agent">
                         <div className="ic" aria-hidden>{t.icon}</div>
-                        <div><div className="nm">{t.name}</div><div className="vd">{t.planned ? "Joining soon" : t.verdict}</div></div>
+                        <div><div className="nm">{t.name}</div><div className="vd">{t.planned ? "Joining soon" : t.verdict}</div>
+                          {!t.planned && t.pending ? <div className="p-kicker">{t.done} completed · {t.pending} pending</div> : null}</div>
                       </div>
                     ))}
                   </div>
@@ -294,7 +330,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
                 ) : <p className="p-empty">No updates yet.</p>}
               </div>
             </section>
-            <p className="p-foot">Prepared by {brand} SEO agents · Speed numbers are Google lab tests; real visitors may differ.</p>
+            <p className="p-foot">Prepared by {brand} SEO agents · SEO Inspector beta · The site health score is our own checklist, not a Google ranking · Speed numbers are Google lab tests; real visitors may differ.</p>
           </>
         )}
       </main>

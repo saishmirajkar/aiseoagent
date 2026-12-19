@@ -18,8 +18,8 @@ from app.db.models import Audit, Finding, Link, Metric, ModuleRun, Page, Site, S
 from app.modules.base import CATEGORY_LABELS
 from app.modules.registry import all_modules
 from app.reports.plain import (
-    access_groups, agent_summaries, counts_sentence, coverage_sentence, coverage_table, grade, plain_fields,
-    plain_reason,
+    BETA, SCORE_NAME, SCORE_NOTE, access_groups, agent_summaries, check_summary, counts_sentence, coverage_sentence,
+    coverage_table, grade, plain_fields, plain_reason, PENDING_KINDS, reason_kind,
 )
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -90,9 +90,11 @@ def is_one_page_site(db: Session, audit_id: int, facts: dict) -> bool:
 
 
 def plain_summary(db: Session, audit_id: int, overall: float | None, counts: dict[str, int], facts: dict,
-                  findings: list[dict]) -> dict[str, Any]:
+                  findings: list[dict], agents: list[dict] | None = None) -> dict[str, Any]:
     crawl = facts.get("crawl") or {}
     return {"grade": grade(overall), "counts_sentence": counts_sentence(counts),
+            "checks": check_summary(findings, agents if agents is not None else agent_summaries(findings,
+                                                                                                   module_order())),
             "pages_checked": crawl.get("pages_fetched"),
             "coverage_sentence": coverage_sentence(crawl, facts.get("sitemap_found"), facts.get("sitemap_url_count"),
                                                    is_one_page_site(db, audit_id, facts)),
@@ -173,8 +175,10 @@ def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
         counts[x.status] = counts.get(x.status, 0) + 1
     all_dicts = [d for lst in by_cat.values() for d in lst]
     overall = (audit.scores or {}).get("overall")
+    agents = agent_summaries(all_dicts, module_order())
     return {
-        "generator": f"SEO Inspector {__version__}",
+        "generator": f"SEO Inspector {__version__} (beta)",
+        "beta": BETA, "score_name": SCORE_NAME, "score_note": SCORE_NOTE,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "audit": {"id": audit.id, "url": audit.input.get("url"), "domain": site.domain if site else None,
                   "status": audit.status, "created_at": audit.created_at.isoformat() if audit.created_at else None,
@@ -187,8 +191,8 @@ def build_report_data(db: Session, audit_id: int) -> dict[str, Any]:
         "category_labels": CATEGORY_LABELS,
         "top_fixes": [finding_dict(x) for x in top_fixes(findings)],
         "issues": [finding_dict(x) for x in top_fixes(findings, None)],  # every FAIL/WARNING, fix order
-        "plain": plain_summary(db, audit_id, overall, counts, f, all_dicts),
-        "agents": agent_summaries(all_dicts, module_order()),
+        "plain": plain_summary(db, audit_id, overall, counts, f, all_dicts, agents),
+        "agents": agents,
         "missing": missing_summary(findings),
         "findings_by_category": by_cat,
         "not_checked": [finding_dict(x) for x in findings if x.status == "NOT_CHECKED"],
@@ -247,6 +251,7 @@ def _env() -> Environment:
     env.filters["evidence"] = fmt_evidence
     env.filters["fix_code"] = fix_code
     env.filters["plain_reason"] = plain_reason
+    env.filters["pending_kind"] = lambda reason: PENDING_KINDS[reason_kind(reason)]
     return env
 
 

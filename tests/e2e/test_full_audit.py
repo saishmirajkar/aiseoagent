@@ -149,6 +149,13 @@ def test_reports_render(audit_result):
     html = render_html(d)
     assert "Meet your agents" in html and "Fix these first" in html and "Website Health Agent" in html
     assert "Technical details for your web developer" in html
+    # expert feedback: beta label, completed vs pending checks up top, score is not a Google ranking
+    assert "beta-banner" in html and "SEO Inspector is in beta" in html
+    assert html.index('id="what-we-checked"') < html.index("Meet your agents")
+    assert "not a Google ranking" in html and "Checks completed" in html and "Checks pending" in html
+    c = d["plain"]["checks"]
+    assert c["completed"] == sum(d["status_counts"].get(s, 0) for s in ("PASS", "FAIL", "WARNING"))
+    assert c["pending"] == d["status_counts"].get("NOT_CHECKED", 0)
     assert d["plain"]["grade"]["label"] and d["agents"][0]["name"] == "Keyword Agent"
     assert all(f["plain_title"] and f["plain_status"] and f["plain_found"] for f in d["top_fixes"])
     assert json.loads(render_json(d))["audit"]["id"] == d["audit"]["id"]
@@ -170,6 +177,7 @@ def test_engineer_report(audit_result):
     assert len(issues) == sum(d["status_counts"].get(s, 0) for s in ("FAIL", "WARNING"))
     assert [f["id"] for f in issues[:len(d["top_fixes"])]] == [f["id"] for f in d["top_fixes"]]  # same order
     assert "Fix queue" in html and "Module runs" in html and "Not measured" in html
+    assert "SEO Inspector is in beta" in html and "not a Google metric" in html and "Pending integration" in html
     for f in issues:  # every issue has its own detail block with its check id
         assert f'id="f-{f["id"]}"' in html and f["check_id"] in html
     assert "<details class=\"tech\" open>" in html  # crawl/speed/pages sections are expanded

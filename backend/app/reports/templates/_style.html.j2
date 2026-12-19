@@ -39,3 +39,13 @@ pre{background:var(--card);border:1px solid var(--line);border-radius:6px;paddin
 dl.glossary dt{font-weight:650;margin-top:8px}dl.glossary dd{margin:0 0 0 0;color:var(--muted)}
 @media print{details.tech{display:none}.agent{break-inside:avoid}.issue{break-inside:avoid}}
 </style>
+<style>
+.beta-banner{background:var(--warn-bg);color:var(--fg);border:1px solid var(--warn);border-radius:10px;padding:10px 14px;margin:0 0 18px;font-size:14px}
+.beta-tag{display:inline-block;background:var(--warn);color:#fff;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:1px}
+.score-label{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.score-note{margin:10px 0 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--bg);font-size:13px}
+.checks-split{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:10px 0}
+.checks-split .num{font-size:30px;font-weight:700;line-height:1.2}
+.checks-split .done{border-left:4px solid var(--pass)}.checks-split .pend{border-left:4px solid var(--nc)}
+table.agent-status td.num,table.agent-status th.num{text-align:right;white-space:nowrap}
+</style>

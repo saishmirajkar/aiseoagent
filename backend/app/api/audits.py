@@ -19,7 +19,7 @@ from app.reports.build import (
     STATUS_ORDER, build_report_data, finding_dict, module_order, plain_summary, render_csv, render_engineer_html,
     render_html, render_json, top_fixes,
 )
-from app.reports.plain import agent_summaries
+from app.reports.plain import SCORE_NOTE, agent_summaries
 from app.settings_store import load as load_settings
 from app.storage.blobs import blob_store
 
@@ -127,10 +127,11 @@ def get_audit(audit_id: int, db: Session = Depends(get_db)) -> dict:
             counts[f.status] = counts.get(f.status, 0) + 1
         facts = db.get(SiteFacts, audit_id)
         dicts = [finding_dict(f) for f in findings]
+        agents = agent_summaries(dicts, module_order())
         out["plain"] = plain_summary(db, audit_id, (a.scores or {}).get("overall"), counts,
-                                     facts.data if facts else {}, dicts)
-        out["agents"] = [{k: v for k, v in ag.items() if k != "findings"}
-                         for ag in agent_summaries(dicts, module_order())]
+                                     facts.data if facts else {}, dicts, agents)
+        out["agents"] = [{k: v for k, v in ag.items() if k != "findings"} for ag in agents]
+        out["score_note"] = SCORE_NOTE
     return out
 
 

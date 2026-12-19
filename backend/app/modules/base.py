@@ -42,7 +42,7 @@ class Category(str, enum.Enum):
 
 
 CATEGORY_LABELS = {
-    "technical": "Technical", "onpage": "On-page", "performance": "Performance",
+    "technical": "Technical", "onpage": "On-page", "performance": "Page speed",
     "schema": "Schema", "offpage": "Off-page", "local": "Local", "geo": "AI Search & GEO",
 }
 

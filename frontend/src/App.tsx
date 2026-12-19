@@ -53,7 +53,7 @@ export default function App() {
     <>
       <header className="top">
         <div className="wrap row between">
-          <a href="#/" className="brand">SEO Inspector</a>
+          <a href="#/" className="brand">SEO Inspector <span className="beta-tag" title="This platform is in beta">Beta</span></a>
           <nav>
             <a href="#/">Audits</a>
             <a href="#/outreach">Outreach</a>

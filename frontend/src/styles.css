@@ -131,3 +131,7 @@ label.inline { flex-direction: row; align-items: center; gap: 6px; }
 select.auto { width: auto; }
 .fixrow { display: grid; grid-template-columns: 24px minmax(180px, 1fr) minmax(200px, 1.4fr) auto auto; gap: 10px; align-items: center; }
 @media (max-width: 760px) { .fixrow { grid-template-columns: 24px 1fr; } .fixrow > :nth-child(n+3) { grid-column: 2; } }
+.beta-tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b26a00;
+  border: 1px solid #b26a00; border-radius: 999px; padding: 0 7px; margin-left: 6px; vertical-align: 3px; }
+.beta-note { background: #fff4e0; border: 1px solid #e3b25c; color: #5a3d00; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin: 0 0 14px; }
+.score-note { font-size: 13px; color: var(--muted, #5d6678); border-left: 3px solid #2f5bd3; padding: 4px 10px; margin: 8px 0 0; }

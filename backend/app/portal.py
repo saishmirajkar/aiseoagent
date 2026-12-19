@@ -140,8 +140,14 @@ def dashboard(db: Session, site_id: int) -> dict[str, Any] | None:
               for t in top if t["status"] == "waiting"]
     needs += [{"what": u["title"] + (f" — {u['body']}" if u["body"] else ""), "for": []}
               for u in updates if u["kind"] == "request"][:5]
+    checks = data["plain"]["checks"]
     return {
         **base, "ready": True,
+        "beta": data["beta"], "score_name": data["score_name"], "score_note": data["score_note"],
+        "checks": {"completed": checks["completed"], "pending": checks["pending"],
+                   "completed_pct": checks["completed_pct"], "pending_by_kind": checks["pending_by_kind"],
+                   "groups": [{"kind": g["kind"], "kind_label": g["kind_label"], "need": g["need"],
+                               "for": g["checks"][:6], "more": max(0, len(g["checks"]) - 6)} for g in checks["groups"]]},
         "checked_at": audit.finished_at.isoformat() if audit.finished_at else None,
         "health": {"score": scores.get("overall"), "grade": data["plain"]["grade"],
                    "pages_checked": crawl.get("analysed") or crawl.get("pages_fetched"),
@@ -156,6 +162,7 @@ def dashboard(db: Session, site_id: int) -> dict[str, Any] | None:
         "speed": _speed(data),
         "searches": _searches(data),
         "team": [{"name": a["name"], "icon": a["icon"], "job": a["job"], "verdict": a["verdict"], "tone": a["tone"],
-                  "planned": a["planned"]} for a in data["agents"]],
+                  "planned": a["planned"], "done": a["done"], "pending": a["pending"], "state": a["state"],
+                  "pending_label": a["pending_label"]} for a in data["agents"]],
         "needs": needs,
     }
