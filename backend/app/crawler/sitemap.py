@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import zlib
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 
 from lxml import etree
@@ -34,6 +35,7 @@ class SitemapResult:
     urls: dict[str, str | None] = field(default_factory=dict)  # url -> lastmod
     truncated: bool = False
     soft_404_probes: list[str] = field(default_factory=list)
+    offsite: list[str] = field(default_factory=list)  # robots.txt sitemaps on another website (not fetched)
 
     @property
     def found(self) -> bool:
@@ -135,14 +137,22 @@ async def _parse_one(fetcher: Fetcher, url: str, max_urls: int, source: str
     return sf, parser.locs
 
 
+def _same_site(url: str, origin: str) -> bool:
+    a = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    b = (urlsplit(origin).hostname or "").lower().removeprefix("www.")
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
 async def collect_sitemaps(fetcher: Fetcher, origin: str, robots_sitemaps: list[str],
                            max_urls: int) -> SitemapResult:
     result = SitemapResult()
     queue: list[tuple[str, str]] = []
     for s in robots_sitemaps:
         n = normalize_url(s, origin)
-        if n:
+        if n and _same_site(n, origin):
             queue.append((n, "robots"))
+        elif n:
+            result.offsite.append(n)  # e.g. a staging copy's sitemap; reported by tech.canonical_offsite
     fallback = not queue
     if fallback:
         queue = [(origin + p, "fallback") for p in FALLBACK_PATHS]

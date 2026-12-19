@@ -110,6 +110,16 @@ def test_sitemap_fallback_and_errors():
     assert not res.found
 
 
+def test_offsite_robots_sitemap_is_skipped_for_own_sitemap():
+    def h(req):
+        if req.url.host == "ex.com" and req.url.path == "/sitemap.xml":
+            return httpx.Response(200, text=URLSET)
+        return httpx.Response(404)
+    res = run(collect_sitemaps(make_fetcher(h), "https://ex.com", ["https://ex.vercel.app/sitemap.xml"], 1000))
+    assert res.found and res.offsite == ["https://ex.vercel.app/sitemap.xml"]
+    assert all("vercel" not in f.url for f in res.files)
+
+
 def test_sitemap_not_xml_and_limit():
     def h(req):
         if req.url.path == "/html":
