@@ -161,6 +161,12 @@ def error_fix(schema_type: str, error: str) -> str:
     return f"Correct the {schema_type} markup as described and re-test at validator.schema.org."
 
 
+def _is_local_type(t: str) -> bool:
+    base = t.rsplit(".", 1)[-1]
+    return base in ("LocalBusiness", "HomeAndConstructionBusiness", "ProfessionalService") or \
+        base.endswith("Business") or base.endswith("Contractor") or base.endswith("Service")
+
+
 # ---------------------------------------------------------------------------- page types
 def detect_types(page: PageData, site: SiteModel, local: bool) -> list[tuple[str, str]]:
     """Expected schema types for a page, with the reason each was inferred."""
@@ -488,7 +494,13 @@ class SchemaMarkup(CheckModule):
                 for v in vals:
                     errs += [{"schema_type": v.type, "error": e, "fix": error_fix(v.type, e)} for e in v.errors]
                     if v.missing_required:
-                        req.append({"type": v.type, "missing": v.missing_required, "name": item_name(item)})
+                        row = {"type": v.type, "missing": v.missing_required, "name": item_name(item)}
+                        if "address" in v.missing_required and _is_local_type(v.type):
+                            row["note"] = ("If you work at customers' homes and don't show a street address, give "
+                                           "at least your town, region and country (addressLocality, "
+                                           "addressRegion, addressCountry) and list the areas you serve in "
+                                           "areaServed.")
+                        req.append(row)
                     if v.missing_recommended:
                         rec.append({"type": v.type, "missing": v.missing_recommended})
                 if is_jsonld and any(v.missing_required or v.missing_recommended for v in vals):

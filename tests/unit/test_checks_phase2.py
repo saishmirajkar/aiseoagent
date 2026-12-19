@@ -351,3 +351,12 @@ def test_tfidf_section_boilerplate_removed():
     groups = {k: k.split("-")[0] for k in docs}
     t = TfIdf(docs, groups=groups, boilerplate_df=0.9)
     assert "landscape" not in t.vec["blog-apple"] and "apple" in t.vec["blog-apple"]
+
+
+def test_local_business_without_address_gets_service_area_note():
+    lb = {"@context": "https://schema.org", "@type": "LocalBusiness", "name": "Goonius Gardeners",
+          "telephone": "021 023 66599"}
+    s = site([page("/", structured_data=_sd(ORG, WEBSITE, lb))])
+    req = run(SCHEMA, ctx(s))["schema.required"]
+    row = req.items[0].evidence["items"][0]
+    assert "address" in row["missing"] and "areaServed" in row["note"]
