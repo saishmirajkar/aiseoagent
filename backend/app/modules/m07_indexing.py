@@ -223,11 +223,14 @@ class CrawlingIndexing(CheckModule):
                         nonidx.append(FindingItem(u, {"problem": "Canonicalised to another URL",
                                                       "canonical": p.canonical_target}))
             hard = [i for i in bad if i.evidence.get("severity") != "warning"]
-            r = self.by_population("crawl.sitemap_bad_urls", bad, known + off_host, fail=bool(hard),
-                                   summary=f"{len(bad)} sitemap URL(s) do not return 200 directly"
-                                           + (f"; {unverified} refused our checker (HTTP 401/403/429) and were not "
-                                              "counted" if unverified else ""))
-            if known < len(sm):
+            n_bad = len(bad) - off_host
+            summary = "; ".join(x for x in (
+                f"{off_host} sitemap URL(s) are on another website" if off_host else "",
+                f"{n_bad} sitemap URL(s) do not return 200 directly" if n_bad or not off_host else "",
+                f"{unverified} refused our checker (HTTP 401/403/429) and were not counted" if unverified else "",
+            ) if x)
+            r = self.by_population("crawl.sitemap_bad_urls", bad, known + off_host, fail=bool(hard), summary=summary)
+            if known and known + off_host < len(sm):
                 r.summary += f" ({known} of {len(sm)} sitemap URLs were checked)"
             out.append(r)
             out.append(self.by_population("crawl.sitemap_non_indexable", nonidx, known, fail=False,
