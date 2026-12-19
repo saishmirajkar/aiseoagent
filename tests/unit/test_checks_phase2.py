@@ -295,6 +295,12 @@ def test_internal_links_checks():
     assert r["links.nofollow_internal"].affected == 1
 
 
+def test_nofollow_quick_view_next_to_a_normal_link_is_ignored():
+    pages = [page("/", links=[link("/p", anchor="Cedar Grill"), link("/p", anchor="Quick view", nofollow=True)]),
+             page("/p")]
+    assert run(LINKS, ctx(site(pages)))["links.nofollow_internal"].affected == 0
+
+
 def test_orphans_uncertain_when_crawl_cut_short():
     s = _linking_site(crawl={"limit_reached": True, "link_crawl_complete": False})
     orph = run(LINKS, ctx(s))["links.orphans"]

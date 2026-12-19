@@ -105,10 +105,20 @@ def nap_values(pages) -> dict[str, dict[str, list[str]]]:
     return {"phone": phones, "address": streets}
 
 
+TOLL_FREE = {"800", "833", "844", "855", "866", "877", "888",  # North America
+             "080", "180", "130"}  # NZ 0800, AU 1800/1300 (keys are the last 10 digits)
+
+
 def nap_problems(pages) -> list[dict]:
     """Different phone numbers or street addresses across the business's own pages."""
     out = []
     for fact, values in nap_values(pages).items():
+        if fact == "phone":
+            local = {k: u for k, u in values.items() if k[:3] not in TOLL_FREE}
+            values = local or values  # a toll-free line next to a local number is normal
+            if len(values) >= 2 and len({frozenset(u) for u in values.values()}) == 1 \
+                    and len(next(iter(values.values()))) >= 3:
+                continue  # every page shows the same numbers together: a second line, not a contradiction
         if len(values) < 2:
             continue
         shown = sorted(values.items(), key=lambda kv: -len(kv[1]))

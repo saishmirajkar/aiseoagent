@@ -199,6 +199,7 @@ class InternalLinking(CheckModule):
 
         generic, empty, nofollow, n_internal = [], [], [], 0
         for p in ok:
+            followed = {l.target for l in p.links if l.internal and not l.nofollow}
             for l in p.links:
                 if not l.internal:
                     continue
@@ -208,8 +209,9 @@ class InternalLinking(CheckModule):
                     generic.append((p.url, l.anchor.strip(), l.target))
                 elif not a and not l.image_link:
                     empty.append((p.url, "", l.target))
-                # nofollow on share/reply/cart links and on links back to the same page ("Cancel reply") is intended
-                if l.nofollow and not is_action_url(l.target) and l.target != p.url:
+                # nofollow on share/reply/cart links and on links back to the same page ("Cancel reply") is intended;
+                # a nofollow "Quick view" button next to a normal link to the same page changes nothing
+                if l.nofollow and not is_action_url(l.target) and l.target != p.url and l.target not in followed:
                     nofollow.append((p.url, l.anchor.strip(), l.target))
         for cid, pairs, summ in (("links.generic_anchors", generic, "Internal links with generic anchor text"),
                                  ("links.empty_anchors", empty, "Internal links with no text"),

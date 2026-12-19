@@ -54,6 +54,20 @@ def names_business(text: str, name: str) -> bool:
     return bool(want) and len(want & _words(text)) >= max(1, round(0.75 * len(want)))
 
 
+_CC = {"us", "ca", "uk", "gb", "au", "nz", "ie", "in", "za"}
+
+
+def is_listing_for(url: str, title: str, name: str, country: str | None) -> bool:
+    """A search hit is this business's listing only if its title or address names the business (a match in
+    the snippet alone is often a different firm) and it isn't filed under another country (bbb.org/us/...)."""
+    parts = [x for x in urlsplit(url).path.lower().split("/") if x]
+    if not (names_business(title, name) or names_business(" ".join(parts).replace("-", " "), name)):
+        return False
+    want = {"uk": "gb"}.get((country or "").lower(), (country or "").lower())
+    cc = next((x for x in parts[:2] if x in _CC), None)
+    return not (want and cc and {"uk": "gb"}.get(cc, cc) != want)
+
+
 class LocalSEO(CheckModule):
     key = "local_seo"
     number = 14
@@ -173,7 +187,7 @@ class LocalSEO(CheckModule):
             except SearchError as e:
                 return self.not_checked("local.citations", str(e))
             hit = next((r for r in resp.results if on_domain(r.url, d)
-                        and names_business(f"{r.title} {r.snippet}", nap.name)), None)
+                        and is_listing_for(r.url, r.title or "", nap.name, ctx.inputs.country)), None)
             if not hit:
                 missing.append(d)
                 continue
@@ -192,7 +206,8 @@ class LocalSEO(CheckModule):
             if problems:
                 row["problem"] = " and ".join(problems)
                 row["fix"] = ("Update this listing to the " + " and ".join(p.split(" ", 1)[1] for p in problems)
-                              + " on your website (or correct the website if the listing is right).")
+                              + " on your website (or correct the website if the listing is right). If this "
+                                "listing belongs to a different business with a similar name, ignore it.")
                 wrong.append(row)
             else:
                 found.append(row)

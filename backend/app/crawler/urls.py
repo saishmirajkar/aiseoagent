@@ -129,7 +129,9 @@ def is_action_url(url: str) -> bool:
     return bool(keys & ACTION_QUERY_KEYS) or bool(ACTION_PATH.search(parts.path or ""))
 
 
-FACET_KEYS = {"sort_by", "sort", "orderby", "order", "view", "grid", "filter", "q", "_pos", "_sid", "_ss"}
+FACET_KEYS = {"sort_by", "sort", "orderby", "order", "view", "grid", "filter", "q", "_pos", "_sid", "_ss",
+              # WooCommerce theme view switches (WoodMart, Flatsome...): same products, another layout
+              "shop_view", "per_row", "per_page", "product_view", "min_price", "max_price"}
 SCOPED_PRODUCT = re.compile(r"^/collections/[^/]+/products/[^/]+/?$", re.I)
 
 

@@ -156,7 +156,11 @@ def validate(item: dict, path: str = "", is_root: bool = True, jsonld: bool = Tr
             out.extend(sub)
     if "BreadcrumbList" in ts:
         items = item.get("itemListElement")
-        if isinstance(items, list) and len(items) < 2:
+        if isinstance(items, list) and any(isinstance(x, list) for x in items):
+            bad = Validation(type=f"{path}BreadcrumbList")
+            bad.errors.append("BreadcrumbList itemListElement is wrapped in an extra array ([[...]])")
+            out.append(bad)
+        elif isinstance(items, list) and len(items) < 2:
             bad = Validation(type=f"{path}BreadcrumbList")
             bad.errors.append("BreadcrumbList should have at least 2 items")
             out.append(bad)

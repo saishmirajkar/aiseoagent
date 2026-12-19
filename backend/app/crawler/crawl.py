@@ -26,7 +26,7 @@ from app.crawler.renderer import Renderer
 from app.crawler.robots import AI_BOTS, RobotsInfo, build_robots
 from app.crawler.sitemap import collect_sitemaps
 from app.crawler.urls import (
-    SiteScope, ensure_scheme, host_of, is_action_url, is_duplicate_product_url, looks_like_page, normalize_url, origin_of, toggle_www,
+    SiteScope, ensure_scheme, host_of, is_action_url, is_duplicate_product_url, is_facet_url, looks_like_page, normalize_url, origin_of, toggle_www,
 )
 from app.sitemodel.builder import analysed_counts, build_model
 from app.sitemodel.types import ImageAsset, PageData, SiteFacts, SiteModel, UrlStatus
@@ -374,9 +374,9 @@ class Crawler:
             self._enqueue_link(queue, t, depth + 1 if depth is not None else None, prio + 1)
 
     def _enqueue_link(self, queue: asyncio.PriorityQueue, url: str, depth: int | None, prio: int) -> None:
-        if is_duplicate_product_url(url):
-            # duplicate product addresses (/collections/x/products/y, ?variant=, Shopify click tracking)
-            # wait until every other page, sitemap included, has been crawled
+        if is_duplicate_product_url(url) or is_facet_url(url):
+            # duplicate product addresses (/collections/x/products/y, ?variant=, Shopify click tracking) and
+            # sort/filter/layout variants of a listing wait until every other page, sitemap included, is crawled
             self._deferred.append((SCOPED_PRIORITY, next(self._seq), url, depth, "link"))
         else:
             queue.put_nowait((prio, next(self._seq), url, depth, "link"))

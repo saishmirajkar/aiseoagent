@@ -151,6 +151,10 @@ def error_fix(schema_type: str, error: str) -> str:
         return 'Set "@context" to "https://schema.org".'
     if "no @type" in e:
         return 'Add an "@type" (for example "Organization", "Product" or "Article") so search engines know what it is.'
+    if "wrapped in an extra array" in e:
+        return ('Remove the extra pair of square brackets: "itemListElement": [{...}, {...}] rather than '
+                '[[{...}, {...}]]. This usually comes from the theme\'s breadcrumb template, so one fix covers '
+                'every page.')
     if "breadcrumblist should have at least 2 items" in e:
         return ("List the full trail, at least 2 ListItem entries (e.g. Home → this page), each with position, name "
                 "and item (URL); or remove the BreadcrumbList if the page has no breadcrumb trail.")

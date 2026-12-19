@@ -240,6 +240,7 @@ def test_facet_and_scoped_product_urls():
     assert is_facet_url("https://s.com/collections/mens?sort_by=manual")
     assert is_facet_url("https://s.com/collections/mens?filter.v.price.gte=10&sort_by=price")
     assert not is_facet_url("https://s.com/collections/mens?page=2")
+    assert is_facet_url("https://s.com/product-category/bundles/?shop_view=grid&per_row=4")  # WooCommerce layout
     assert not is_facet_url("https://s.com/collections/mens")
     assert is_scoped_product_url("https://s.com/collections/mens/products/westsider")
     assert not is_scoped_product_url("https://s.com/products/westsider")
@@ -446,3 +447,25 @@ def test_year_before_street_number_is_not_an_address():
     from app.modules.m17_geo import STREET, _street_key
     keys = [_street_key(m) for m in STREET.finditer("© 2021 3020 South Broadway, Los Angeles. Also 713 E 32nd St.")]
     assert keys == ["3020 south broadway", "713 east 32nd street"]
+
+
+def test_toll_free_or_site_wide_second_phone_is_not_a_contradiction():
+    from app.modules.m17_geo import nap_problems
+    pages = [page(f"/p{i}") for i in range(4)]
+    for p in pages:
+        p.nap = {"text_phones": ["(778) 847-1819", "1-888-378-6270"]}
+    assert nap_problems(pages) == []
+    for p in pages:
+        p.nap = {"text_phones": ["(778) 847-1819", "(604) 555-0142"]}  # both on every page: a second line
+    assert nap_problems(pages) == []
+    pages[0].nap = {"text_phones": ["(604) 555-0199"]}                    # pages disagree: flagged
+    assert any(p["problem"].endswith("phone numbers across the site") for p in nap_problems(pages))
+
+
+def test_breadcrumb_wrapped_in_extra_array():
+    from app.modules.schema_rules import validate
+    bc = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [[
+        {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://ex.com/"},
+        {"@type": "ListItem", "position": 2, "name": "Financing"}]]}
+    errs = [e for v in validate(bc, "", is_root=True, jsonld=True) for e in v.errors]
+    assert any("extra array" in e for e in errs) and not any("at least 2" in e for e in errs)

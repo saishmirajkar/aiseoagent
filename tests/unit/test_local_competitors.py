@@ -17,7 +17,7 @@ from app.datalayer.local_data import (
 )
 from app.modules.base import Status
 from app.modules.m13_gbp import BusinessProfile
-from app.modules.m14_local import LocalSEO, directories_for, names_business
+from app.modules.m14_local import LocalSEO, directories_for, is_listing_for, names_business
 from app.modules.m15_reviews import Reviews
 from app.modules.m18_competitors import CompetitorInsights, tally
 from app.providers.search import SearchResponse, SearchResult
@@ -278,6 +278,16 @@ def test_local_on_site_lists_missing_signals():
 def test_names_business():
     assert names_business("Acme Plumbing - Springfield - Yelp", "Acme Plumbing")
     assert not names_business("Best plumbers in Springfield", "Acme Plumbing")
+
+
+def test_listing_must_name_the_business_and_country():
+    yelp = "https://www.yelp.ca/biz/coastal-pavers-port-orange-2"
+    assert not is_listing_for(yelp, "COASTAL PAVERS - Updated 2026 - Yelp", "Coastal Built", "CA")
+    bbb = "https://www.bbb.org/us/nc/wilmington/profile/construction-services/coastal-built-construction-0593"
+    assert not is_listing_for(bbb, "Coastal Built Construction | BBB Business Profile", "Coastal Built", "CA")
+    assert is_listing_for(bbb, "Coastal Built Construction | BBB Business Profile", "Coastal Built", "US")
+    assert is_listing_for("https://www.yellowpages.ca/bus/British-Columbia/Surrey/Coastal-Built/123.html",
+                          "Coastal Built - Surrey, BC", "Coastal Built", "CA")
 
 
 # ------------------------------------------------------------------ module 15
