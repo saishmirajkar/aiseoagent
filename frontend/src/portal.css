@@ -109,3 +109,4 @@
   color: var(--p-amber); border: 1px solid var(--p-amber); border-radius: 99px; padding: 1px 8px; }
 .p-tier.pending { border-top-color: var(--p-muted); }
 .p-pill.pending { color: var(--p-amber); background: color-mix(in srgb, var(--p-amber) 16%, transparent); }
+.p-critical { color: #b42318; font-weight: 600; }

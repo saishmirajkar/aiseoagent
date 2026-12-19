@@ -8,7 +8,7 @@ type Item = { check_id: string; title: string; found?: string; why?: string; do?
 type Fix = Item & { status: string; status_label: string; note?: string | null; effort?: string };
 type Dash = {
   site: { id: number; domain: string }; ready: boolean; checked_at?: string;
-  health?: { score: number | null; grade: { label: string; sentence: string }; pages_checked?: number; checks_run: number; items_found: number };
+  health?: { score: number | null; grade: { label: string; sentence: string; critical?: string }; pages_checked?: number; checks_run: number; items_found: number };
   coverage?: string; areas?: { key: string; label: string; score: number }[];
   results?: { good: { count: number; examples: string[] }; fix: Item[]; better: Item[] };
   top_fixes?: Fix[]; speed?: any; searches?: { search: string; monthly_searches?: number | null; measured: boolean }[];
@@ -149,7 +149,7 @@ export default function Portal({ me, siteId, onLogout, preview }: { me: Me; site
               <>
                 <section className="p-sec" id="p-results">
                   <h2>Key results this check-up</h2>
-                  <p className="sub">{h?.grade.label}: {h?.grade.sentence}</p>
+                  <p className={"sub" + (h?.grade.critical ? " p-critical" : "")}>{h?.grade.critical ? "⚠️ " : ""}{h?.grade.label}: {h?.grade.sentence}</p>
                   <div className="p-grid c4">
                     <div className="p-card p-tier good"><div className="n">{dash.results.good.count}</div><div className="h">✓ Looks good</div>
                       <div className="d">Checks your website passes today{dash.results.good.examples.length ? `, e.g. ${dash.results.good.examples.slice(0, 2).join("; ")}` : ""}</div></div>

@@ -18,7 +18,7 @@
       <div class="big">{{ scores.overall if scores.overall is not none else "–" }}<small> / 100</small></div>
       <div class="muted small">Our checklist · not a Google ranking</div></div>
     <div>
-      <div class="grade">{{ plain.grade.label }}</div>
+      <div class="grade{% if plain.grade.critical %} critical{% endif %}">{% if plain.grade.critical %}⚠️ {% endif %}{{ plain.grade.label }}</div>
       <div>{{ plain.grade.sentence }}</div>
       {% if plain.coverage_sentence %}<div style="margin-top:6px">🔍 {{ plain.coverage_sentence }}</div>{% endif %}
       <div class="muted small" style="margin-top:6px">{{ plain.counts_sentence }} <a href="#what-we-checked">See what we checked</a>.</div>

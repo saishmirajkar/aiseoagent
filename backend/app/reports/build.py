@@ -92,7 +92,7 @@ def is_one_page_site(db: Session, audit_id: int, facts: dict) -> bool:
 def plain_summary(db: Session, audit_id: int, overall: float | None, counts: dict[str, int], facts: dict,
                   findings: list[dict], agents: list[dict] | None = None) -> dict[str, Any]:
     crawl = facts.get("crawl") or {}
-    return {"grade": grade(overall), "counts_sentence": counts_sentence(counts),
+    return {"grade": grade(overall, findings), "counts_sentence": counts_sentence(counts),
             "checks": check_summary(findings, agents if agents is not None else agent_summaries(findings,
                                                                                                    module_order())),
             "pages_checked": crawl.get("pages_fetched"),

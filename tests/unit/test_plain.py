@@ -177,3 +177,13 @@ def test_score_words_never_claim_a_google_ranking():
         assert "rank" not in (g["label"] + g["sentence"]).lower()
     s = counts_sentence({"PASS": 5, "FAIL": 1, "WARNING": 2, "NOT_CHECKED": 4})
     assert s.startswith("We completed 8 checks") and "4 more are still pending" in s and "not counted in the score" in s
+
+
+def test_site_wide_blocker_replaces_the_grade_words():
+    from app.reports.plain import grade
+    f = {"check_id": "tech.canonical_offsite", "status": "FAIL", "affected": 13, "total": 13,
+         "items": [{"evidence": {"canonical_host": "ex.vercel.app"}}]}
+    g = grade(86.0, [f])
+    assert g["label"] == "Critical issue found" and "ex.vercel.app" in g["sentence"] and g["critical"]
+    assert grade(86.0, [{**f, "affected": 2}])["label"].startswith("Good")  # a couple of pages: not site-wide
+    assert grade(86.0)["label"].startswith("Good")

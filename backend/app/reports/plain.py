@@ -697,8 +697,33 @@ def agent_of(module: str) -> dict[str, str]:
     return AGENTS.get(module, {"name": module.replace("_", " ").title() + " Agent", "icon": "•", "who": DESIGNER, "job": ""})
 
 
-def grade(score: float | None) -> dict[str, str]:
-    """Words for the checklist score. They describe how the site did on our checks, never a Google position."""
+# Site-wide problems that can keep the whole site out of Google whatever the checklist score says.
+# check id -> (share of pages affected that makes it site-wide, headline sentence)
+BLOCKERS = {
+    "tech.canonical_offsite": (0.5, "Most of your pages tell Google that the real version lives on another website "
+                                    "({where}), so Google may show that address instead of yours. Fix this first."),
+}
+
+
+def blocker(findings: list[dict] | None) -> dict[str, str] | None:
+    """The first site-wide critical problem among the findings, if any."""
+    for f in findings or []:
+        rule = BLOCKERS.get(f.get("check_id"))
+        if not rule or f.get("status") != "FAIL" or not f.get("total"):
+            continue
+        share, sentence = rule
+        if (f.get("affected") or 0) / f["total"] >= share:
+            hosts = sorted({(i.get("evidence") or {}).get("canonical_host") for i in f.get("items") or []} - {None})
+            return {"check_id": f["check_id"], "sentence": sentence.format(where=", ".join(hosts[:2]) or "another site")}
+    return None
+
+
+def grade(score: float | None, findings: list[dict] | None = None) -> dict[str, str]:
+    """Words for the checklist score. They describe how the site did on our checks, never a Google position.
+    A site-wide critical problem (see BLOCKERS) replaces the words, whatever the score."""
+    b = blocker(findings)
+    if b:
+        return {"label": "Critical issue found", "sentence": b["sentence"], "critical": b["check_id"]}
     if score is None:
         return {"label": "Not enough data", "sentence": "We couldn't complete enough checks to give a score."}
     if score >= 90:

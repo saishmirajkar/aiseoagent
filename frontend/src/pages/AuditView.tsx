@@ -112,7 +112,7 @@ function Overview({ a, onAgent }: { a: any; onAgent: (key: string) => void }) {
           <div className="big">{a.scores?.overall ?? "–"}<small> / 100</small></div>
           <div className="muted small">Our checklist · not a Google ranking</div></div>
         <div>
-          <div className="grade">{plain.grade?.label}</div>
+          <div className={"grade" + (plain.grade?.critical ? " critical" : "")}>{plain.grade?.critical ? "⚠️ " : ""}{plain.grade?.label}</div>
           <div>{plain.grade?.sentence}</div>
           {plain.coverage_sentence && <div style={{ marginTop: 6 }}>🔍 {plain.coverage_sentence}</div>}
           <div className="muted small">
