@@ -71,6 +71,10 @@ URL ─► Crawler (once) ─► Site Model ─► check modules ─► scoring 
     checklist · not a Google ranking" wherever it appears, and explained next to the number
     (`SCORE_NOTE`). The grade wording describes how the site did on our checks, not its Google
     position, and the speed category is labelled "Page speed" rather than "Performance".
+  * **Critical problems come first.** A site-wide blocker (for example canonicals on most pages
+    pointing to another website, such as a forgotten `*.vercel.app` preview) replaces the grade
+    words with "Critical issue found" and says what to fix first; the score itself is unchanged
+    (`BLOCKERS` in `reports/plain.py`).
 
 The full list of checks is in [docs/CHECKS.md](docs/CHECKS.md). An example report produced from
 the bundled test site is in [docs/example-report.html](docs/example-report.html) and
